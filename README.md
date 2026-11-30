@@ -319,7 +319,7 @@ Ganti domain pada konfigurasi **dan** perintah Certbot. DNS serta port 80/443 ha
 
 Sebelum upgrade, operator membuat backup MySQL dengan akun backup yang disetujui (misalnya `mysqldump --single-transaction --routines --triggers -u <AKUN_BACKUP> -p <DATABASE_TERVERIFIKASI> > <LOKASI_BACKUP_DI_LUAR_REPO>.sql`) dan menyalin `backend/uploads` serta konfigurasi privat ke penyimpanan terlindungi di luar Git. Gunakan snapshot/maintenance yang sesuai agar database dan upload konsisten. Uji restore secara terpisah sebelum mengandalkan backup.
 
-Pasang source rilis yang ditinjau tanpa menghapus `.env` atau upload. Jalankan kembali `npm ci` pada root/backend/frontend, generate Prisma client, dan build frontend. Tinjau hanya SQL perubahan yang diperlukan terhadap metadata target; jangan mengulang baseline, DDL fresh, atau membuat ulang Admin. Setelah semua siap, operator menjalankan **satu** `sudo systemctl restart itlab`, memeriksa status/log layanan tanpa membocorkan secret, lalu melakukan smoke check. Nginx hanya perlu reload bila konfigurasinya berubah. Rollback source harus mempertimbangkan kompatibilitas skema dan backup, bukan mereset database secara otomatis.
+Pasang source rilis yang ditinjau tanpa menghapus `.env` atau upload. Jalankan kembali `npm ci` pada root/backend/frontend, generate Prisma client, dan build frontend. Tinjau perubahan terhadap metadata target, lalu jalankan [migrasi satu perintah](#migrasi-satu-perintah); jangan mengimpor ulang baseline secara manual, menjalankan DDL fresh terpisah, atau membuat ulang Admin. Setelah semua siap, operator menjalankan **satu** `sudo systemctl restart itlab`, memeriksa status/log layanan tanpa membocorkan secret, lalu melakukan smoke check. Nginx hanya perlu reload bila konfigurasinya berubah. Rollback source harus mempertimbangkan kompatibilitas skema dan backup, bukan mereset database secara otomatis.
 
 ## Inisialisasi database baru
 
@@ -349,51 +349,9 @@ Ganti setiap placeholder dengan sandi kuat unik dan lindungi riwayat sesi admini
 </details>
 
 <details>
-<summary>2. Impor baseline sekali, lalu lengkapi skema fitur</summary>
+<summary>2. Terapkan seluruh skema dengan satu perintah</summary>
 
-Dari root source, buka sesi administrator langsung ke **database baru pilihan**, misalnya `mysql -u root -p itlab_dev_baru` (production: `mysql -u root -p itlab_prod_baru`; socket Ubuntu: `sudo mysql itlab_prod_baru`). Di sesi itu:
-
-```sql
-SELECT DATABASE();
-SHOW TABLES;
-```
-
-Lanjutkan hanya jika nama tepat dan **tidak ada tabel**. Jalankan berurutan dari working directory root proyek agar jalur SOURCE benar:
-
-```sql
-SOURCE backend/prisma/migrations/20250817184415_init/migration.sql;
-SOURCE backend/migrations/20261102_school_settings_activity_logs.sql;
-SOURCE backend/migrations/20261103_service_tickets.sql;
-```
-
-Baseline hanya sekali pada database kosong, tidak untuk upgrade. Migrasi fitur berada di luar direktori migrasi Prisma; **`prisma migrate deploy` saja tidak melengkapi skema aplikasi**. Import SQL manual juga tidak mencatat riwayat pada `_prisma_migrations`. Jangan mencampurkan resep ini dengan workflow Prisma Migrate tanpa peninjauan dan baselining yang sesuai. Panduan ini tidak menjalankan runner bootstrap otomatis.
-
-**Jangan SOURCE `20261114_school_assets.sql` atau `20261115_asset_qr.sql` secara buta di production.** Keduanya ditulis untuk review; SQL QR sengaja no-op di luar allowlist `simlab_review_` diikuti 14 digit. Jangan menonaktifkan guard atau memakai helper clone review. Untuk database baru yang baru saja menerima baseline di atas, administrator meninjau dan menjalankan DDL ekuivalen berikut **sekali saja**:
-
-```sql
-ALTER TABLE perangkat
-  MODIFY COLUMN lab_id INT NULL,
-  ADD COLUMN penggunaan ENUM('Pembelajaran','Operasional') NOT NULL DEFAULT 'Pembelajaran',
-  ADD COLUMN kategori ENUM('Komputer','Laptop','Monitor','Printer','Perangkat Jaringan','Proyektor','Lainnya') NOT NULL DEFAULT 'Lainnya',
-  ADD COLUMN lokasi VARCHAR(150) NULL,
-  ADD COLUMN tahun_pengadaan SMALLINT NULL,
-  ADD COLUMN sumber_dana VARCHAR(150) NULL,
-  ADD COLUMN harga_beli DECIMAL(15,2) NULL,
-  ADD COLUMN qr_public_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
-  ADD UNIQUE INDEX uq_perangkat_qr_public_id (qr_public_id);
-```
-
-Jangan gunakan DDL fresh tersebut bila kolom sudah ada. Untuk onboarding, setelah operator memverifikasi dan menyetujui target `SELECT DATABASE()` pada sesi yang sama:
-
-```sql
-SET @onboarding_expected_database = DATABASE();
-SOURCE backend/migrations/20261116_onboarding.sql;
-SHOW CREATE TABLE perangkat;
-SHOW COLUMNS FROM user LIKE 'onboarding_seen_at';
-SHOW TABLES;
-```
-
-Guard onboarding tetap dipertahankan; jangan menetapkan expected database sebelum mencocokkan target yang disetujui. Kolom `onboarding_seen_at` harus `DATETIME NULL DEFAULT NULL`. Verifikasi juga kolom aset/QR, indeks unik QR, serta tabel settings, activity logs, dan tiket. Untuk instalasi yang sudah berjalan, ikuti instruksi operator pada `20261116_onboarding_instructions.sql`, bukan urutan fresh ini.
+Setelah dependensi backend dan konfigurasi target siap, jalankan prosedur [migrasi satu perintah](#migrasi-satu-perintah) di bawah. Database baru harus sudah dibuat dan kosong. Runner membuat baseline lalu seluruh fitur; tidak membuat database, akun Admin, clone, atau seed demo.
 
 </details>
 
@@ -430,7 +388,79 @@ Hash juga sensitif; jangan commit atau memasukkannya ke tiket/log publik. Tidak 
 
 </details>
 
+## Migrasi satu perintah
+
+Tidak perlu menjalankan file SQL satu per satu. Gunakan perintah di bagian ini untuk menyiapkan seluruh tabel pada database kosong atau memperbarui skema database yang sudah digunakan. Nama database harus disebutkan secara eksplisit agar tidak salah sasaran.
+
+### Urutan update di VPS
+
+1. Siapkan backup database dan upload, lalu pastikan backup dapat dipulihkan. Catat database yang benar-benar digunakan backend.
+2. Masuk maintenance dan hentikan penulisan aplikasi. Siapkan source versi baru serta dependensinya tanpa menimpa `.env` dan folder upload.
+3. Dari folder utama proyek, jalankan `npm run db:migrate -- --database NAMA_DATABASE_TERVERIFIKASI` menggunakan akun operator yang memiliki izin perubahan skema.
+4. Setelah migrasi berhasil, jalankan Prisma generate dan build frontend sesuai panduan production, kemudian aktifkan backend versi baru. Jangan mengaktifkan backend baru sebelum migrasi selesai: pengaturan jadwal membutuhkan kolom `weekly_schedule`.
+5. Periksa login, Pengaturan Sistem, serta pengajuan dan tampilan jadwal. Buka kembali akses pengguna setelah pemeriksaan berhasil.
+
+Jika migrasi gagal, jangan lanjut restart ke versi baru atau menghapus jurnal migrasi. Ikuti penjelasan pemulihan di bawah. Menjalankan perintah yang sama kembali akan memeriksa langkah yang sudah berhasil, bukan mengosongkan database.
+
+Runner runtime: `backend/migrate.js`. QR diverifikasi melalui kolom nullable `qr_public_id` dan indeks unik `uq_perangkat_qr_public_id`; tidak ada backfill identitas. Urutan sumber SQL yang ditinjau (bukan perintah SOURCE manual):
+
+1. `backend/prisma/migrations/20250817184415_init/migration.sql`
+2. `backend/migrations/20261102_school_settings_activity_logs.sql`
+3. `backend/migrations/20261103_service_tickets.sql`
+4. `backend/migrations/20261114_school_assets.sql`
+5. `backend/migrations/20261115_asset_qr.sql`
+6. `backend/migrations/20261116_onboarding.sql`
+7. `backend/migrations/20261130_weekly_schedule.sql`
+
+Dari root proyek (atau `npm --prefix backend run db:migrate -- --database NAMA_DATABASE_TERVERIFIKASI`):
+
+```sh
+npm run db:migrate -- --database NAMA_DATABASE_TERVERIFIKASI
+```
+
+Ganti placeholder dengan **nama persis database konfigurasi yang sudah disetujui**, bukan contoh target baru untuk instalasi lama. Perintah ini menyatakan persetujuan operator untuk DDL pada target itu. Sebelumnya: verifikasi database proses backend yang benar-benar melayani aplikasi, backup dan uji restore, hentikan penulisan aplikasi selama maintenance, serta pasang dependensi backend. Runner membaca `backend/.env` dengan environment proses sebagai prioritas; `DB_NAME`, target `DATABASE_URL` bila ada, dan `SELECT DATABASE()` harus cocok. Runner tidak mengubah `.env`, tidak membuat/mengganti database, tidak otomatis berjalan saat startup.
+
+Gunakan kredensial operator migrasi yang disetujui melalui environment proses sementara (`DB_USER`/`DB_PASSWORD`), bukan argumen CLI atau perubahan akun runtime. Hak yang diperlukan pada target: SELECT/INSERT/UPDATE untuk jurnal/default, CREATE/ALTER/INDEX/REFERENCES untuk DDL. Akun runtime tetap cukup CRUD. Jangan mencetak sandi/URL koneksi. Runner mendukung **MySQL 8**, bukan MariaDB.
+
+- **Instalasi baru:** pada database kosong yang sudah dibuat, satu perintah membuat baseline Prisma dan seluruh fitur terdaftar: settings/audit, tiket, aset, QR, onboarding, serta `school_settings.weekly_schedule` JSON nullable. NULL mempertahankan fallback jadwal lama. Pembuatan database/akun runtime dan Admin pertama tetap langkah provisioning terpisah, bukan migrasi atau seed otomatis.
+- **Update instalasi lama:** gunakan perintah yang sama pada database lama. Baseline yang sudah lengkap diverifikasi, tidak diimpor ulang; struktur parsial/tidak kompatibel ditolak. Kolom/indeks fitur yang sudah cocok diadopsi setelah pemeriksaan metadata; hanya langkah yang belum ada diterapkan. Settings dan kebijakan SLA default hanya di-INSERT IGNORE; data/kustomisasi lama tidak ditimpa. Tidak ada reset, DROP, TRUNCATE, backfill QR, atau reset onboarding.
+- **Rerun:** jurnal `_app_schema_migrations` menyimpan checksum, status `running`/`applied`, dan waktu selesai. Migrasi selesai diverifikasi lalu dilewati. Named lock mencegah dua runner bersamaan; tidak melindungi dari DDL manual, jadi maintenance tetap diperlukan. Checksum berubah/riwayat asing menghentikan proses, bukan ditimpa.
+- **Gagal/terputus:** DDL MySQL auto-commit; ini bukan transaksi all-or-nothing. Langkah yang berhasil tetap ada, migrasi belum selesai tetap `running`. Simpan backup, periksa schema/jurnal serta error code, perbaiki penyebab dengan SQL yang ditinjau, lalu ulangi perintah yang sama. Runner memeriksa setiap postcondition sebelum menandai selesai dan dapat melanjutkan langkah additive yang cocok. Kolom bertipe salah, indeks berbeda, baseline parsial tanpa jurnal, atau FK bermasalah harus diperbaiki operator; jangan menghapus jurnal atau menandai selesai secara manual.
+
+**SQL review tetap dibatasi.** `20261114_school_assets.sql` dan `20261115_asset_qr.sql` tidak di-SOURCE dan guard allowlist review tidak dihapus. Runner memiliki rencana production eksplisit yang terbatas: melonggarkan `perangkat.lab_id` signed INT menjadi nullable, menambah kolom aset/QR serta indeks unik, dan onboarding nullable dengan verifikasi tipe/default/nullability/indeks/FK. `20261116_onboarding_instructions.sql` adalah instruksi operator, bukan migrasi executable. File SQL baru yang belum didukung ditolak, bukan dieksekusi sembarang. Jangan menjalankan helper clone review untuk upgrade production.
+
+Jurnal ini terpisah dari `_prisma_migrations`; **jangan mencampur `prisma migrate deploy`, `db push`, reset, atau import manual baseline** tanpa rekonsiliasi riwayat oleh operator. `prisma generate` tetap aman untuk menghasilkan client dan bukan migrasi. Update memakai perintah di atas sebelum satu restart backend yang disetujui; tidak membuat Admin lagi. Alternatif lebih sederhana tetap SQL manual yang ditinjau, tetapi tidak menyediakan jurnal/rerun terpadu.
+
+Verifikasi offline runner: `node --test test/backend/migrations.test.mjs`. Pengujian ini tidak mengakses database aktif dan bukan bukti DDL production sudah dijalankan.
+
 ## Pemeriksaan setelah menjalankan
+
+### Mengatur pelajaran dan istirahat
+
+Setelah migrasi dan backend terbaru aktif, login sebagai **Admin**, lalu buka **Pengaturan Sistem**. Tidak ada menu tambahan untuk jadwal mingguan.
+
+1. Aktifkan **Atur pelajaran dan istirahat per hari**.
+2. Pada hari yang ingin diatur, klik **Tambah interval**, pilih jenis **Pelajaran** atau **Istirahat (tidak tersedia)**, lalu isi **Mulai** dan **Selesai**.
+3. Tambahkan satu interval untuk setiap jam pelajaran dan setiap waktu istirahat. Jumlah serta durasinya boleh berbeda antara Senin sampai Jumat.
+4. Hapus baris yang tidak diperlukan, lalu simpan pengaturan. Saat pertama diaktifkan, semua hari masih kosong; isi hari operasional sebelum menyimpan karena **hari kosong berarti tidak tersedia untuk pemesanan**.
+
+Contoh sebagian susunan pelajaran, bukan data yang otomatis dimasukkan ke database:
+
+| Jenis | Mulai | Selesai |
+| --- | --- | --- |
+| Istirahat | 09:15 | 09:45 |
+| Pelajaran | 09:45 | 10:30 |
+| Pelajaran | 10:30 | 11:15 |
+| Pelajaran | 11:15 | 12:00 |
+| Istirahat | 12:00 | 12:45 |
+
+Dengan susunan tersebut, pengajuan **10:30–11:15** valid. Pengajuan **09:45–11:15** juga mengikuti dua pelajaran yang bersebelahan, tetapi pengajuan yang melewati istirahat ditolak dan perlu dipisah. Waktu mulai/selesai harus mengikuti batas pelajaran yang sudah diatur, bukan mengambil sebagian pelajaran. Celah yang tidak diberi interval juga tidak dapat dipesan.
+
+Interval tidak boleh bertumpuk. Jika satu pelajaran selesai pukul **14:05**, pelajaran berikutnya tidak boleh mulai pukul **14:00**. Tidak ada lagi kewajiban semua jam mengikuti kelipatan yang dihitung dari pukul 07:00 saat jadwal mingguan aktif.
+
+Pengajuan diperiksa ulang saat disetujui, sehingga perubahan pengaturan bisa membuat pengajuan yang masih menunggu perlu disesuaikan. Jadwal yang sudah disetujui tetap ditampilkan meskipun berada di luar susunan baru. Untuk kembali ke pola seragam, nonaktifkan pilihan jadwal per hari; aplikasi kembali memakai jam operasional dan durasi pelajaran lama.
+
+### Pemeriksaan layanan
 
 Development:
 
@@ -626,7 +656,7 @@ Tiket dapat ditunda dengan alasan, dilanjutkan, atau dibuka kembali sesuai izin 
 
 Prioritas tiket mengikuti dampak dan urgensinya. Target respons dan penyelesaian disimpan saat tiket dibuat. Perhitungan berjalan sepanjang waktu termasuk saat tiket ditunda, dan membuka ulang tiket tidak mereset waktu awal. Contoh target respons dan penyelesaian dalam menit adalah P1 15/240, P2 60/480, P3 240/1440, dan P4 480/4320. Sekolah perlu menentukan target yang sesuai dengan layanannya.
 
-Jadwal mengikuti jam sekolah dan durasi pelajaran yang diatur pengelola. Jadwal yang bersebelahan diperbolehkan. Saat menyetujui pengajuan, sistem memeriksa bentrok sekali lagi dan menolak pengajuan jika waktunya sudah terpakai. Guru dapat melihat hasilnya melalui menu status pengajuan.
+Admin dapat mengaktifkan jadwal mingguan pada Pengaturan Sistem, lalu menambahkan pelajaran dan istirahat dengan jam mulai/selesai bebas untuk Senin–Jumat. Hari kosong ditutup; interval tidak boleh tumpang tindih. Pemesanan harus mengikuti batas pelajaran utuh yang bersebelahan tanpa melewati istirahat atau celah. Pengajuan diperiksa lagi terhadap konfigurasi terbaru ketika disetujui. Jadwal yang sudah disetujui tetap ditampilkan walaupun di luar jam konfigurasi baru. Menonaktifkan jadwal mingguan menyimpan `weekly_schedule = null` dan kembali ke jam sekolah/durasi seragam. Terapkan migrasi sebelum deploy: kolom yang belum ada bukan nilai SQL NULL. Jadwal yang bersebelahan diperbolehkan. Saat menyetujui pengajuan, sistem memeriksa bentrok sekali lagi dan menolak pengajuan jika waktunya sudah terpakai. Guru dapat melihat hasilnya melalui menu status pengajuan.
 
 ## Keamanan dan batas operasional
 

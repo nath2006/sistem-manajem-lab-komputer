@@ -1739,7 +1739,7 @@
           "settings"
         ],
         "summary": "controller.get",
-        "description": "Sumber: backend/router/settingsRoutes.js → backend/controllers/settingsController.js#controller.get. Akses: Tanpa middleware auth. GET public dan Admin memberi enam field settings yang sama; Cache-Control: no-store. Default jika tabel tidak memiliki id=1: Sekolah Anda, logo kosong, #800000, 07:00–17:00, durasi 60.",
+        "description": "Sumber: backend/router/settingsRoutes.js → backend/controllers/settingsController.js#controller.get. Akses: Tanpa middleware auth. GET public dan Admin memberi tujuh field settings yang sama; Cache-Control: no-store. Default jika tabel tidak memiliki id=1: Sekolah Anda, logo kosong, #800000, 07:00–17:00, durasi 60.",
         "security": [],
         "responses": {
           "200": {
@@ -1771,7 +1771,8 @@
                         },
                         "lesson_duration": {
                           "type": "integer"
-                        }
+                        },
+                        "weekly_schedule": { "$ref": "#/components/schemas/WeeklySchedule" }
                       }
                     }
                   }
@@ -1816,7 +1817,7 @@
           "settings"
         ],
         "summary": "controller.get",
-        "description": "Sumber: backend/router/settingsRoutes.js → backend/controllers/settingsController.js#controller.get. Akses: Admin. GET public dan Admin memberi enam field settings yang sama; Cache-Control: no-store. Default jika tabel tidak memiliki id=1: Sekolah Anda, logo kosong, #800000, 07:00–17:00, durasi 60.",
+        "description": "Sumber: backend/router/settingsRoutes.js → backend/controllers/settingsController.js#controller.get. Akses: Admin. GET public dan Admin memberi tujuh field settings yang sama; Cache-Control: no-store. Default jika tabel tidak memiliki id=1: Sekolah Anda, logo kosong, #800000, 07:00–17:00, durasi 60.",
         "security": [
           {
             "bearerAuth": []
@@ -1852,7 +1853,8 @@
                         },
                         "lesson_duration": {
                           "type": "integer"
-                        }
+                        },
+                        "weekly_schedule": { "$ref": "#/components/schemas/WeeklySchedule" }
                       }
                     }
                   }
@@ -1935,7 +1937,7 @@
           "settings"
         ],
         "summary": "controller.update",
-        "description": "Admin; JSON or multipart/form-data. Five non-logo settings fields required. Optional file field logo: one PNG/JPG/GIF/WebP, maximum 2 MiB (2097152 bytes), matching extension, MIME and header/signature checks (not a full image decoder); unsafe filenames rejected. Multipart lesson_duration digit text converted to number. logo_url accepts empty string, supported public HTTP(S) raster link, or the exact current server-owned canonical /uploads/branding/<32 lowercase hex>.(png|jpg|gif|webp) path; arbitrary local paths are rejected. Upload wins over validated logo_url. Do not persist a frontend display-origin URL as a canonical local logo value. logo_url is optional. Without a file, omitting logo_url retains the current validated logo; explicit empty string restores the default logo. With a file, omission is allowed and the uploaded file becomes the canonical logo.",
+        "description": "Admin; JSON or multipart/form-data. Five non-logo settings fields required. Optional file field logo: one PNG/JPG/GIF/WebP, maximum 2 MiB (2097152 bytes), matching extension, MIME and header/signature checks (not a full image decoder); unsafe filenames rejected. Multipart lesson_duration digit text converted to number. logo_url accepts empty string, supported public HTTP(S) raster link, or the exact current server-owned canonical /uploads/branding/<32 lowercase hex>.(png|jpg|gif|webp) path; arbitrary local paths are rejected. Upload wins over validated logo_url. Do not persist a frontend display-origin URL as a canonical local logo value. logo_url is optional. Without a file, omitting logo_url retains the current validated logo; explicit empty string restores the default logo. With a file, omission is allowed and the uploaded file becomes the canonical logo. Optional weekly_schedule: omission preserves the saved timetable; explicit null restores legacy uniform scheduling. JSON accepts the object/null; multipart accepts JSON-encoded text (including \"null\"). Overlap, invalid dates/times, breaks and gaps are rejected at booking/approval. Apply the weekly_schedule migration before deploying this version; an absent column is not the same as SQL NULL.",
         "security": [
           {
             "bearerAuth": []
@@ -1971,7 +1973,8 @@
                         },
                         "lesson_duration": {
                           "type": "integer"
-                        }
+                        },
+                        "weekly_schedule": { "$ref": "#/components/schemas/WeeklySchedule" }
                       }
                     },
                     "message": {
@@ -2137,7 +2140,8 @@
                   "lesson_duration": {
                     "type": "integer",
                     "example": 60
-                  }
+                  },
+                  "weekly_schedule": { "$ref": "#/components/schemas/WeeklySchedule" }
                 },
                 "required": [
                   "school_name",
@@ -2186,7 +2190,8 @@
                     "pattern": "^[0-9]+$",
                     "example": "60",
                     "description": "Digit text converted to integer, then validated against schedule range."
-                  },
+                    },
+                    "weekly_schedule": { "type": "string", "description": "JSON-encoded WeeklySchedule object or literal null; omission preserves the existing timetable." },
                   "logo": {
                     "type": "string",
                     "format": "binary",
@@ -16093,6 +16098,79 @@
       }
     },
     "schemas": {
+      "ScheduleInterval": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "lesson",
+              "break"
+            ]
+          },
+          "start": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "example": "07:00"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "example": "07:45"
+          }
+        }
+      },
+      "WeeklySchedule": {
+        "type": "object",
+        "nullable": true,
+        "additionalProperties": false,
+        "required": [
+          "Senin",
+          "Selasa",
+          "Rabu",
+          "Kamis",
+          "Jumat"
+        ],
+        "properties": {
+          "Senin": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleInterval"
+            }
+          },
+          "Selasa": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleInterval"
+            }
+          },
+          "Rabu": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleInterval"
+            }
+          },
+          "Kamis": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleInterval"
+            }
+          },
+          "Jumat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleInterval"
+            }
+          }
+        },
+        "description": "Null selects legacy schedule_start/schedule_end/lesson_duration. Otherwise exactly five weekdays; empty arrays mean closed. Intervals may be unsorted but must not overlap; end must be after start on the same day. Requests must cover complete contiguous lesson intervals, never breaks or gaps. Existing approved records remain visible even outside a revised timetable."
+      },
       "SchoolAssetExportSelection": {
         "type": "object",
         "additionalProperties": false,

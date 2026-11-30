@@ -1,3 +1,5 @@
+import WeeklyScheduleEditor from './WeeklyScheduleEditor';
+import { validateWeeklySchedule } from '../../../../shared/schedule.mjs';
 import LoadingSkeleton from '../../Components/Loading/Skeleton';
 import { useContext, useEffect, useRef, useState } from 'react';
 import Dashboard from '../../Layouts/Dashboard';
@@ -50,6 +52,8 @@ export default function Pengaturan() {
   const submit = async event => {
     event.preventDefault();
     if (loading || saving || !loaded) return;
+    const scheduleError = validateWeeklySchedule(form.weekly_schedule);
+    if (scheduleError) { setError(scheduleError); return; }
     setSaving(true); setError(''); setMessage('');
     try {
       const request = buildSettingsRequest(form, logoFile);
@@ -78,6 +82,7 @@ export default function Pengaturan() {
             <label>Jam selesai<input className={fieldClass} type="time" name="schedule_end" value={form.schedule_end} required onChange={change} /></label>
             <label>Durasi pelajaran (menit)<input className={fieldClass} type="number" name="lesson_duration" value={form.lesson_duration} min={1} max={1439} step={1} required onChange={change} /></label>
           </div>
+          <WeeklyScheduleEditor value={form.weekly_schedule ?? null} onChange={weekly_schedule => { setForm(previous => ({...previous,weekly_schedule})); setMessage(''); }} />
         </fieldset>
       </FormContainer>
     </div>}

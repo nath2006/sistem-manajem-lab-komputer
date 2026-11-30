@@ -76,7 +76,7 @@ const AddJadwalLab = () => {
     setIsSubmitting(true);
     setError("");
 
-    const scheduleError = validateScheduleTime(formData.jam_mulai, formData.jam_selesai, settings);
+    const scheduleError = validateScheduleTime(formData.jam_mulai, formData.jam_selesai, settings, formData.tanggal_pakai);
     if (!settingsReady || scheduleError) {
       setError(!settingsReady ? 'Konfigurasi jadwal belum dimuat.' : scheduleError);
       setIsSubmitting(false);
@@ -297,8 +297,8 @@ const AddJadwalLab = () => {
             </label>
             <input
               type="time"
-              min={settings.schedule_start || '07:00'}
-              max={settings.schedule_end || '17:00'}
+              min={settings.weekly_schedule ? undefined : settings.schedule_start || '07:00'}
+              max={settings.weekly_schedule ? undefined : settings.schedule_end || '17:00'}
               step="60"
               id="jam_mulai"
               name="jam_mulai"
@@ -317,8 +317,8 @@ const AddJadwalLab = () => {
             </label>
             <input
               type="time"
-              min={settings.schedule_start || '07:00'}
-              max={settings.schedule_end || '17:00'}
+              min={settings.weekly_schedule ? undefined : settings.schedule_start || '07:00'}
+              max={settings.weekly_schedule ? undefined : settings.schedule_end || '17:00'}
               step="60"
               id="jam_selesai"
               name="jam_selesai"
@@ -330,7 +330,7 @@ const AddJadwalLab = () => {
           </div>
         </div>
 
-        <p className="mt-2 text-xs text-gray-500">Jam operasional {settings.schedule_start || '07:00'}–{settings.schedule_end || '17:00'} · Durasi pelajaran {settings.lesson_duration || 60} menit (sesuai konfigurasi admin).</p>
+        <p className="mt-2 text-xs text-gray-500">{settings.weekly_schedule ? 'Pilih batas pelajaran pada tanggal yang dipilih. Istirahat dan waktu di luar pelajaran tidak tersedia.' : `Jam operasional ${settings.schedule_start || '07:00'}–${settings.schedule_end || '17:00'} · Durasi pelajaran ${settings.lesson_duration || 60} menit (sesuai konfigurasi admin).`}</p>
         {/* Baris 3: Kelas dan Mata Pelajaran */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 mt-4">
           <div className="mb-1">

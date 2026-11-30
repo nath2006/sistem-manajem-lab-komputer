@@ -347,7 +347,7 @@ const handleCetakJadwal = async () => {
               } else if (jadwalItem?.isOccupiedByOther) {
                   // Sel ini ditutupi oleh rowspan, jadi tidak perlu ditambahkan ke rowData
               } else {
-                  rowData.push({ content: '', styles: { minCellHeight: 10 } });
+                  rowData.push({ content: jadwalItem?.isBreak ? 'Istirahat (tidak tersedia)' : jadwalItem?.isUnavailable ? 'Tidak tersedia' : '', styles: { minCellHeight: 10 } });
               }
           });
           body.push(rowData);
@@ -543,7 +543,7 @@ const handleCetakJadwal = async () => {
                       } else if (jadwalItem?.isOccupiedByOther) {
                         return null; 
                       } else {
-                        return <td key={`${hari}-${jam}`} className="p-2 border border-gray-300 h-20"></td>;
+                        return <td key={`${hari}-${jam}`} className={`p-2 border border-gray-300 h-20 text-xs text-gray-600 ${jadwalItem?.isUnavailable ? 'bg-gray-100' : ''}`}>{jadwalItem?.isBreak ? 'Istirahat (tidak tersedia)' : jadwalItem?.isUnavailable ? 'Tidak tersedia' : ''}</td>;
                       }
                     })}
                   </tr>

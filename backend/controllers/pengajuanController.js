@@ -62,7 +62,7 @@ export const createPengajuan = async (req, res) => {
       return res.status(400).json({ error: "Jam selesai harus setelah jam mulai." });
     }
 
-    const scheduleError = validateScheduleTime(jam_mulai, jam_selesai, await settingsService.get());
+    const scheduleError = validateScheduleTime(jam_mulai, jam_selesai, await settingsService.get(), tanggal_pakai);
     if (scheduleError) return res.status(400).json({ error: scheduleError });
     // --- PENAMBAHAN CONSOLE.LOG SEBELUM QUERY OVERLAP ---
     console.log(`[DEBUG BE CREATE] Checking overlap with tanggal_pakai: '${tanggal_pakai}' (for query)`);
@@ -261,6 +261,9 @@ export const approvePengajuan = async (req, res) => {
     // --- PENAMBAHAN CONSOLE.LOG ---
     console.log(`[DEBUG BE APPROVE] Pengajuan data to approve: tanggal_pakai: '${pengajuan.tanggal_pakai}'`);
     // --- AKHIR PENAMBAHAN CONSOLE.LOG ---
+
+    const scheduleError = validateScheduleTime(pengajuan.jam_mulai, pengajuan.jam_selesai, await settingsService.get(), pengajuan.tanggal_pakai);
+    if (scheduleError) return res.status(400).json({ error: scheduleError });
 
     const [overlapJadwal] = await db.query(
       `SELECT jadwal_id FROM jadwal_lab

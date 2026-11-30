@@ -1,12 +1,13 @@
-import { minutes } from '../../../shared/schedule.mjs';
+import { minutes, validateWeeklySchedule } from '../../../shared/schedule.mjs';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import api from '../utils/api';
 import { resolveLogoUrl } from '../utils/resolveLogoUrl';
 import { updateSchoolFavicon } from '../utils/schoolFavicon';
 const defaultLogo = `${import.meta.env?.BASE_URL || '/'}assets/images/login/DUMMY-LOGO.png`;
 
-const defaults = Object.freeze({ school_name: 'Sekolah Anda', logo_url: '', primary_color: '#800000', schedule_start: '07:00', schedule_end: '17:00', lesson_duration: 60 });
+const defaults = Object.freeze({ school_name: 'Sekolah Anda', logo_url: '', primary_color: '#800000', schedule_start: '07:00', schedule_end: '17:00', lesson_duration: 60, weekly_schedule: null });
 const validSchedule = data => !!data
+  && !validateWeeklySchedule(data.weekly_schedule)
   && Number.isFinite(minutes(data.schedule_start))
   && Number.isFinite(minutes(data.schedule_end))
   && minutes(data.schedule_end) > minutes(data.schedule_start)
@@ -18,6 +19,7 @@ const withSafeSchedule = data => validSchedule(data) ? { ...defaults, ...data } 
   schedule_start: defaults.schedule_start,
   schedule_end: defaults.schedule_end,
   lesson_duration: defaults.lesson_duration,
+  weekly_schedule: null,
 };
 const noop = async () => {};
 const SettingsContext = createContext({ settings: defaults, logoSrc: '', loading: false, loaded: false, error: '', updateSettings: noop, reloadSettings: noop, refreshSettings: noop });
