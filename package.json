@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "db:migrate": "node backend/migrate.js",
     "test": "node test/run.mjs",
     "test:frontend": "node test/run.mjs frontend",
     "test:backend": "node test/run.mjs backend",

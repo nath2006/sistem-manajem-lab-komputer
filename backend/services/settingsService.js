@@ -1,7 +1,8 @@
+import { validateWeeklySchedule } from '../../shared/schedule.mjs';
 import { isIP } from 'node:net';
 import { isOwnedLogo, storeLogo, validateLogo } from './logoUpload.js';
 
-export const DEFAULT_SETTINGS = Object.freeze({ school_name: 'Sekolah Anda', logo_url: '', primary_color: '#800000', schedule_start: '07:00', schedule_end: '17:00', lesson_duration: 60 });
+export const DEFAULT_SETTINGS = Object.freeze({ school_name: 'Sekolah Anda', logo_url: '', primary_color: '#800000', schedule_start: '07:00', schedule_end: '17:00', lesson_duration: 60, weekly_schedule: null });
 const invalid = (message) => { const error = new Error(message); error.status = 400; throw error; };
 export function validateSettings(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) invalid('Konfigurasi tidak valid.');
@@ -20,19 +21,26 @@ export function validateSettings(input) {
     // Remote raster URLs only; never fetch server-side. No SVG, credentials, local/IP hosts, query or fragment.
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || isIP(hostname) || hostname.includes(':') || !hostname.includes('.') || /(^|\.)(localhost|local|internal|test|invalid)$/.test(hostname) || !/\.(png|jpe?g|webp|gif)$/i.test(url.pathname) || /[<>"'\s]/.test(data.logo_url)) invalid('URL logo harus gambar PNG/JPG/WebP/GIF HTTP(S) publik tanpa parameter.');
   }
+  data.weekly_schedule ??= null;
+  const scheduleError = validateWeeklySchedule(data.weekly_schedule);
+  if (scheduleError) invalid(scheduleError);
   return data;
 }
 export function createSettingsService(db, { logoDirectory } = {}) {
   return {
     async get() {
-      const [rows] = await db.query('SELECT school_name, logo_url, primary_color, schedule_start, schedule_end, lesson_duration FROM school_settings WHERE id = 1');
+      const [rows] = await db.query('SELECT school_name, logo_url, primary_color, schedule_start, schedule_end, lesson_duration, weekly_schedule FROM school_settings WHERE id = 1');
       if (!rows.length) return { ...DEFAULT_SETTINGS };
       const row = rows[0];
+      row.weekly_schedule = typeof row.weekly_schedule === 'string' ? JSON.parse(row.weekly_schedule) : row.weekly_schedule ?? null;
+      const scheduleError = validateWeeklySchedule(row.weekly_schedule);
+      if (scheduleError) throw new Error(scheduleError);
       return { ...row, schedule_start: String(row.schedule_start).slice(0, 5), schedule_end: String(row.schedule_end).slice(0, 5), lesson_duration: Number(row.lesson_duration) };
     },
     async update(input, file) {
       const omittedLogo = input && typeof input === 'object' && !Array.isArray(input) && !Object.hasOwn(input, 'logo_url');
       const data = validateSettings(omittedLogo ? { ...input, logo_url: '' } : input);
+      if (!Object.hasOwn(input, 'weekly_schedule')) data.weekly_schedule = (await this.get()).weekly_schedule;
       if (file) validateLogo(file);
       let current;
       if (omittedLogo && !file) {
@@ -47,7 +55,7 @@ export function createSettingsService(db, { logoDirectory } = {}) {
       const upload = file ? await storeLogo(file, logoDirectory) : null;
       if (upload) data.logo_url = upload.url;
       const fields = Object.keys(DEFAULT_SETTINGS);
-      try { await db.query(`INSERT INTO school_settings (id, ${fields.join(', ')}) VALUES (1, ${fields.map(() => '?').join(', ')}) ON DUPLICATE KEY UPDATE ${fields.map(key => `${key} = VALUES(${key})`).join(', ')}`, fields.map(key => data[key])); }
+      try { await db.query(`INSERT INTO school_settings (id, ${fields.join(', ')}) VALUES (1, ${fields.map(() => '?').join(', ')}) ON DUPLICATE KEY UPDATE ${fields.map(key => `${key} = VALUES(${key})`).join(', ')}`, fields.map(key => key === 'weekly_schedule' && data[key] !== null ? JSON.stringify(data[key]) : data[key])); }
       catch (error) { if (upload) await upload.cleanup().catch(() => {}); throw error; }
       return data;
     },

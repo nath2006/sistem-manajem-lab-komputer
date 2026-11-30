@@ -22,9 +22,9 @@ export const parseLogoUpload = multer({
   limits: {
     fileSize: MAX_LOGO_BYTES,
     files: 1,
-    fields: 6,
-    fieldSize: 8192,
-    parts: 7,
+    fields: 7,
+    fieldSize: 1024 * 1024,
+    parts: 8,
   },
 }).single('logo');
 export function validateLogo(file) {

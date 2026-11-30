@@ -2,7 +2,7 @@ export function buildSettingsRequest(form, file) {
   if (!file) return { data: form, config: undefined };
   const data = new FormData();
   for (const [key, value] of Object.entries(form))
-    data.append(key, String(value));
+    data.append(key, key === 'weekly_schedule' ? JSON.stringify(value) : String(value));
   data.append('logo', file);
   return { data, config: { headers: { 'Content-Type': undefined } } };
 }

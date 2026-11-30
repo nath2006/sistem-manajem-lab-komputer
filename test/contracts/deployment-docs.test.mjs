@@ -30,15 +30,18 @@ test('development and production each have an explicit documented phase', () => 
   assert.match(readme, /prisma generate/);
 });
 
-test('fresh-install schema instructions reference tracked SQL files and onboarding guard', () => {
+test('one-command schema instructions reference tracked SQL and runtime runner', () => {
   const readme = read('README.md');
   for (const file of ['20250817184415_init/migration.sql', '20261102_school_settings_activity_logs.sql', '20261103_service_tickets.sql']) {
     assert.ok(readme.includes(file), `Missing schema step ${file}`);
   }
-  const sources = [...readme.matchAll(/^\s*SOURCE\s+(backend\/[^\s;]+\.sql)\s*;/gm)];
-  assert.ok(sources.length >= 3);
+  const sources = [...readme.matchAll(/`(backend\/[^`\s]+\.sql)`/g)];
+  assert.ok(sources.length >= 7, 'document every reviewed migration source');
   for (const [, file] of sources) assert.ok(existsSync(resolve(root, file)), `Unknown SQL source ${file}`);
-  assert.match(readme, /@onboarding_expected_database/);
+  assert.match(readme, /npm run db:migrate -- --database/);
+  assert.doesNotMatch(readme, /^\s*SOURCE\s+/m, 'one runner replaces manual schema imports');
+  assert.equal(JSON.parse(read('package.json')).scripts['db:migrate'], 'node backend/migrate.js');
+  assert.equal(JSON.parse(read('backend/package.json')).scripts['db:migrate'], 'node migrate.js');
   assert.match(readme, /qr_public_id/);
   assert.match(readme, /uq_perangkat_qr_public_id/);
 });

@@ -10,6 +10,7 @@
     "seed": "node ../test/backend/scripts/seed-review.mjs"
   },
   "scripts": {
+    "db:migrate": "node migrate.js",
     "test": "node ../test/run.mjs backend",
     "start": "node index.js",
     "seed": "node ../test/backend/scripts/seed-review.mjs"
