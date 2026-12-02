@@ -8,7 +8,7 @@ import { AuthContext } from '../../Context/AuthContext';
 import Tabel from '../../Layouts/Table';
 import Swal from 'sweetalert2';
 import RejectPengajuanModal from '../../Components/KelolaJadwalLab/RejectModal';
-import AddJadwalLab from '../../Components/KelolaJadwalLab/AddJadwalLab';
+import ConfirmationModal from '../../Components/DetailModal/ConfirmationModal';
 
 // Interval untuk auto-refresh data (dalam milidetik)
 const AUTO_REFRESH_INTERVAL_MS = 30000; // 30 detik
@@ -23,7 +23,7 @@ const swalCustomClasses = {
 
 const successButtonClass = `${swalCustomClasses.confirmButton} bg-green-500 text-white border-green-500 hover:bg-green-600`;
 const errorButtonClass = `${swalCustomClasses.confirmButton} bg-red-500 text-white border-red-500 hover:bg-red-600`;
-const cancelButtonClass = `${swalCustomClasses.cancelButton} text-gray-700 border-gray-400 hover:bg-gray-100`;
+
 
 export default function JadwalLab() {
   useTitle('Dashboard Pengajuan Jadwal Lab');
@@ -40,6 +40,7 @@ export default function JadwalLab() {
   const [selectedLabId, setSelectedLabId] = useState('all');
   const [isLoadingData, setIsLoadingData] = useState(true);
   
+  const [approval, setApproval] = useState(null);
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [currentRequestToProcess, setCurrentRequestToProcess] = useState(null);
   const [isSubmittingReject, setIsSubmittingReject] = useState(false);
@@ -100,36 +101,22 @@ export default function JadwalLab() {
   useEffect(() => {
     if (!authIsLoading && currentUser) {
       const intervalId = setInterval(() => {
-        if (!isLoadingData && !showRejectModal && !isSubmittingReject) {
+        if (!isLoadingData && approval === null && !showRejectModal && !isSubmittingReject) {
           console.log('Auto-refreshing JadwalLab data...');
           fetchData();
         }
       }, AUTO_REFRESH_INTERVAL_MS);
       return () => clearInterval(intervalId);
     }
-  }, [authIsLoading, currentUser, fetchData, isLoadingData, showRejectModal, isSubmittingReject]);
+  }, [authIsLoading, currentUser, fetchData, isLoadingData, approval, showRejectModal, isSubmittingReject]);
 
   const handleLabChange = (event) => {
     setSelectedLabId(event.target.value);
   };
 
-  const handleApprove = async (pengajuanId) => {
-    Swal.fire({
-      title: 'Konfirmasi Persetujuan',
-      text: "Apakah Anda yakin ingin menyetujui pengajuan ini?",
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Ya, Setujui!',
-      cancelButtonText: 'Batal',
-      customClass: {
-        confirmButton: successButtonClass,
-        cancelButton: cancelButtonClass,
-        actions: swalCustomClasses.actions
-      },
-      buttonsStyling: false,
-      reverseButtons: true
-    }).then(async (result) => {
-      if (result.isConfirmed) {
+  const handleApprove = (pengajuanId) => setApproval(pengajuanId);
+  const confirmApproval = async () => {
+        const pengajuanId = approval;
         setIsLoadingData(true);
         try {
           const response = await post(`/pengajuan/${pengajuanId}/approve`, {});
@@ -158,10 +145,9 @@ export default function JadwalLab() {
             buttonsStyling: false
           });
         } finally {
+          setApproval(null);
           setIsLoadingData(false);
         }
-      }
-    });
   };
 
   const openRejectModal = (request) => {
@@ -314,6 +300,7 @@ export default function JadwalLab() {
           itemsPerPage={10}
         />
 
+        {approval !== null && <ConfirmationModal title="Setujui pengajuan jadwal?" confirmLabel="Ya, setujui" onClose={() => setApproval(null)} onConfirm={confirmApproval}><p>Pengajuan ini akan disetujui. Ketersediaan laboratorium diperiksa kembali sebelum jadwal disimpan.</p></ConfirmationModal>}
         {showRejectModal && currentRequestToProcess && (
           <RejectPengajuanModal
             requestData={currentRequestToProcess}

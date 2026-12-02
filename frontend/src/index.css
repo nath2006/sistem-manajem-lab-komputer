@@ -68,6 +68,31 @@
   -webkit-overflow-scrolling: touch;
 }
 
+/* Fieldsets otherwise retain intrinsic table width and defeat local scrolling. */
+.schedule-editor fieldset { min-inline-size: 0; max-width: 100%; }
+.period-head, .period-row { display: grid; grid-template-columns: 220px 72px 140px 140px 44px; gap: 12px; min-width: 640px; align-items: center; padding: 8px 0; }
+.period-head { font-size: 12px; font-weight: 600; color: #4b5563; }
+.period-row { border-top: 1px solid #e5e7eb; }
+.period-row label { font-size: 0; min-width: 0; }
+.period-row label :is(input, select) { font-size: 14px; width: 100%; }
+.period-row button { min-height: 44px; min-width: 44px; }
+.schedule-editor :is(input, select) { max-width: 100%; min-height: 44px; }
+.schedule-table.table-scroll-region :is(th, td):first-child:not([colspan]) { white-space: nowrap; overflow-wrap: normal; }
+.schedule-table { scrollbar-gutter: stable; }
+/* Opaque sticky cells keep weekday content from showing through. */
+.schedule-table.table-scroll-region :is(th, td):first-child:not([colspan]) { position: sticky; left: 0; min-width: 132px; width: 132px; max-width: 132px; z-index: 2; }
+.schedule-table.table-scroll-region :is(th, td):nth-child(2) { position: sticky; left: 132px; min-width: 88px; width: 88px; max-width: 88px; z-index: 2; background-color: white; box-shadow: 2px 0 0 #d1d5db; }
+.schedule-table.table-scroll-region th:nth-child(-n+2) { background-color: color-mix(in srgb, var(--color-maroon) 10%, white); }
+.schedule-table td:nth-child(2).bg-red-100 { background-color: #fee2e2; }
+.schedule-table td:first-child:not([colspan]) { background-color: #f0fdf4; }
+.schedule-scroll-hint { font-size: 12px; color: #6b7280; text-align: right; }
+@media (pointer: coarse) { .period-row label :is(input, select) { font-size: 16px; } }
+@media (max-width: 639px) {
+  .schedule-table.table-scroll-region :is(th, td):nth-child(n+3) { min-width: 100px; max-width: 100px; width: 100px; padding: 6px; overflow-wrap: anywhere; }
+  .schedule-table.table-scroll-region table { min-width: 675px; }
+  .schedule-table.table-scroll-region :is(th, td):first-child:not([colspan]) { min-width: 110px; width: 110px; max-width: 110px; padding: 6px; font-size: 12px; }
+  .schedule-table.table-scroll-region :is(th, td):nth-child(2) { left: 110px; min-width: 64px; width: 64px; max-width: 64px; padding: 6px; font-size: 12px; }
+}
 /* Quiet neutral tracks, rounded thumbs, and a restrained brand tint on hover. */
 .table-scroll-region,
 .custom-scrollbar {

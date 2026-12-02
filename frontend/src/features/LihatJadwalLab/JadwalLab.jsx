@@ -13,6 +13,8 @@ import { loadPdfTools } from '../../utils/loadPdfTools';
 const swalErrorButtonClass = 'px-5 py-2 text-sm font-semibold text-center bg-red-500 text-white border-2 border-red-500 rounded-md active:scale-95 focus:outline-none hover:bg-red-600';
 
 const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+// Booking rowspans retain all configured period labels covered by that booking.
+const periodLabels = (rows, index, day, span = 1) => rows.slice(index, index + span).map(row => row.dayPeriods[day]).filter(Boolean).join('\n');
 
 
 // Helper untuk memformat Date object ke "YYYY-MM-DD" berdasarkan tanggal lokalnya
@@ -127,7 +129,7 @@ export default function LihatJadwalLab() {
   
   const inputTanggalPilihan = useMemo(() => periodeDataUntukAPI.start_date_api, [periodeDataUntukAPI.start_date_api]);
 
-  const { slots: JAM_SLOTS, grid: processedJadwal } = useMemo(
+  const { slots: JAM_SLOTS, grid: processedJadwal, rows: scheduleRows } = useMemo(
     () => buildScheduleGrid(jadwalData, tampilanMingguGrid.start_date_grid, scheduleSettings),
     [jadwalData, tampilanMingguGrid.start_date_grid, scheduleSettings]);
 
@@ -310,19 +312,21 @@ const handleCetakJadwal = async () => {
       doc.text(`Tanggal Cetak: ${new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}`, pageWidth - margin, margin + 2, { align: 'right' });
 
       const head = [[
-          { content: "Jam", styles: { halign: 'center', fontStyle: 'bold', fillColor: [107, 33, 168], textColor: 255, fontSize: 7, cellWidth: 15, minCellHeight: 7 } },
+          { content: "Waktu", styles: { halign: 'center', fontSize: 7, cellWidth: 28 } },
+          { content: "Jam Pelajaran Ke", styles: { halign: 'center', fontSize: 7, cellWidth: 28 } },
           ...HARI.map(hari => ({ content: hari, styles: { halign: 'center', fontStyle: 'bold', fillColor: [107, 33, 168], textColor: 255, fontSize: 7, minCellHeight: 7 } }))
       ]];
 
       const body = [];
       const guruColorsLegend = new Map(); 
 
-      JAM_SLOTS.forEach(jam => {
+      JAM_SLOTS.forEach((jam, index) => {
           const rowData = [];
           rowData.push({
-              content: jam,
-              styles: { halign: 'center', fontStyle: 'bold', fontSize: 6, cellWidth: 15, minCellHeight: 10 } 
+              content: scheduleRows[index].time,
+              styles: { halign: 'center', fontStyle: 'bold', fontSize: 6, cellWidth: 28, minCellHeight: 7 }
           });
+          rowData.push({content: scheduleRows[index].lessonNumber, styles: {halign:'center', fontSize:6, ...(scheduleRows[index].isBreak ? {fillColor:[254,202,202]} : {})}});
 
           HARI.forEach(hari => {
               const jadwalItem = processedJadwal[hari]?.[jam];
@@ -333,7 +337,7 @@ const handleCetakJadwal = async () => {
                       guruColorsLegend.set(jadwalItem.guru_id, { nama: jadwalItem.nama_guru, color: guruColor });
                   }
                   rowData.push({
-                      content: `${jadwalItem.kelas || '-'}\n${jadwalItem.mata_pelajaran || '-'}\n(${jadwalItem.nama_guru || '-'})` +
+                      content: `${periodLabels(scheduleRows, index, hari, jadwalItem.rowspan)}\n${jadwalItem.kelas || '-'}\n${jadwalItem.mata_pelajaran || '-'}\n(${jadwalItem.nama_guru || '-'})` +
                                `${jadwalItem.kegiatan ? `\nKeg: ${jadwalItem.kegiatan.substring(0,18)}${jadwalItem.kegiatan.length > 18 ? '...' : ''}` : ''}`,
                       rowSpan: jadwalItem.rowspan,
                       styles: { 
@@ -347,20 +351,21 @@ const handleCetakJadwal = async () => {
               } else if (jadwalItem?.isOccupiedByOther) {
                   // Sel ini ditutupi oleh rowspan, jadi tidak perlu ditambahkan ke rowData
               } else {
-                  rowData.push({ content: jadwalItem?.isBreak ? 'Istirahat (tidak tersedia)' : jadwalItem?.isUnavailable ? 'Tidak tersedia' : '', styles: { minCellHeight: 10 } });
+                  rowData.push({ content: [periodLabels(scheduleRows, index, hari), jadwalItem?.isBreak ? 'Istirahat (tidak tersedia)' : jadwalItem?.isUnavailable ? 'Tidak tersedia' : ''].filter(Boolean).join('\n'), styles: { minCellHeight: 10 } });
               }
           });
           body.push(rowData);
       });
 
-      const columnWidth = (pageWidth - (margin*2) - 15) / 5; // Lebar untuk kolom hari
+      const columnWidth = (pageWidth - (margin*2) - 56) / 5;
       const columnStyles = {
-          0: { cellWidth: 15 }, // Kolom Jam
-          1: { cellWidth: columnWidth }, 
+          0: { cellWidth: 28 },
+          1: { cellWidth: 28 },
           2: { cellWidth: columnWidth },
           3: { cellWidth: columnWidth },
           4: { cellWidth: columnWidth },
           5: { cellWidth: columnWidth },
+          6: { cellWidth: columnWidth },
       };
     
       // Jika tidak ada kolom sama sekali (misalnya karena HARI kosong, atau hanya kolom Jam)
@@ -511,19 +516,21 @@ const handleCetakJadwal = async () => {
 
         {isLabValidForDisplay && jadwalData.length > 0 && (
           <div>
-          <p className="sr-only">Geser tabel ke samping untuk melihat semua hari.</p>
-          <div tabIndex={0} role="region" aria-label="Jadwal mingguan, geser untuk melihat semua hari" className="table-scroll-region bg-white rounded-lg shadow">
+          <p className="schedule-scroll-hint">Geser tabel untuk melihat semua hari ↔</p>
+          <div tabIndex={0} role="region" aria-label="Jadwal mingguan, geser untuk melihat semua hari" className="schedule-table table-scroll-region bg-white rounded-lg shadow">
             <table className="min-w-full w-full border-collapse border border-gray-300">
               <thead>
                 <tr className="bg-gray-100">
-                  <th className="p-3 border border-gray-300 text-left text-sm font-semibold text-gray-700 w-24 sticky left-0 bg-gray-100 z-10">Jam</th>
+                  <th className="p-2 border border-gray-300 text-center text-sm font-semibold text-gray-700 whitespace-nowrap bg-maroon/10">Waktu</th>
+                  <th className="p-2 border border-gray-300 text-center text-sm font-semibold text-gray-700 bg-maroon/10">Jam Pelajaran Ke</th>
                   {HARI.map(hari => ( <th key={hari} className="p-3 border border-gray-300 text-center text-sm font-semibold text-gray-700 min-w-[150px] sm:min-w-[180px] md:min-w-[200px]">{hari}</th> ))}
                 </tr>
               </thead>
               <tbody>
-                {Object.keys(processedJadwal).length > 0 && JAM_SLOTS.map(jam => (
+                {Object.keys(processedJadwal).length > 0 && JAM_SLOTS.map((jam, index) => (
                   <tr key={jam}>
-                    <td className="p-3 border border-gray-300 text-sm text-gray-600 align-top sticky left-0 bg-white z-10 h-20">{jam}</td>
+                    <td className="p-2 border border-gray-300 text-sm text-gray-700 text-center whitespace-nowrap bg-green-50">{scheduleRows[index].time}</td>
+                    <td className={`p-2 border border-gray-300 text-sm text-gray-700 text-center ${scheduleRows[index].isBreak ? 'bg-red-100' : ''}`}>{scheduleRows[index].lessonNumber}</td>
                     {HARI.map(hari => {
                       const jadwalItem = processedJadwal[hari]?.[jam];
                       if (jadwalItem?.isStartCell) {
@@ -533,6 +540,7 @@ const handleCetakJadwal = async () => {
                             style={{ backgroundColor: `rgb(${getGuruColor(jadwalItem.guru_id).join(',')})` }} // Dinamis background color
                             rowSpan={jadwalItem.rowspan}>
                             <div className="text-xs text-gray-800 h-full flex flex-col justify-start"> {/* Warna teks bisa disesuaikan agar kontras */}
+                              <p className="whitespace-pre-line text-[11px] font-medium">{periodLabels(scheduleRows, index, hari, jadwalItem.rowspan)}</p>
                               <p className="font-semibold">{jadwalItem.kelas}</p>
                               <p>{jadwalItem.mata_pelajaran}</p>
                               <p className="text-gray-600 text-[11px]">({jadwalItem.nama_guru})</p>
@@ -543,7 +551,7 @@ const handleCetakJadwal = async () => {
                       } else if (jadwalItem?.isOccupiedByOther) {
                         return null; 
                       } else {
-                        return <td key={`${hari}-${jam}`} className={`p-2 border border-gray-300 h-20 text-xs text-gray-600 ${jadwalItem?.isUnavailable ? 'bg-gray-100' : ''}`}>{jadwalItem?.isBreak ? 'Istirahat (tidak tersedia)' : jadwalItem?.isUnavailable ? 'Tidak tersedia' : ''}</td>;
+                        return <td key={`${hari}-${jam}`} className={`p-2 border border-gray-300 text-center text-xs ${jadwalItem?.isBreak ? 'bg-red-100 text-red-800' : jadwalItem?.isUnavailable ? 'bg-gray-100 text-gray-600' : 'text-gray-600'}`}><span className="block mb-1 font-medium text-gray-700">{periodLabels(scheduleRows, index, hari)}</span>{jadwalItem?.isBreak ? 'Istirahat (tidak tersedia)' : jadwalItem?.isUnavailable ? 'Tidak tersedia' : ''}</td>;
                       }
                     })}
                   </tr>

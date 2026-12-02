@@ -9,6 +9,7 @@ const ModalContainer = ({
   primaryButton,
   secondaryButton,
   isBusy = false,
+  compact = false,
 }) => {
   const titleId = useId();
   const closeDisabled =
@@ -20,7 +21,7 @@ const ModalContainer = ({
   };
   const dialogRef = useDialog(true, requestClose);
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-2 sm:p-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-2 sm:p-4" onClick={event => { if (compact && event.target === event.currentTarget) requestClose(); }}>
       <section
         ref={dialogRef}
         role="dialog"
@@ -28,13 +29,13 @@ const ModalContainer = ({
         aria-labelledby={titleId}
         data-dialog-root="true"
         tabIndex={-1}
-        className="flex min-h-0 w-full min-w-0 max-w-4xl max-h-[calc(100dvh-1rem)] flex-col rounded-xl bg-white shadow-2xl outline-none sm:max-h-[90dvh]"
+        className={`flex min-h-0 w-full min-w-0 ${compact ? 'max-w-lg' : 'max-w-4xl'} max-h-[calc(100dvh-1rem)] flex-col rounded-xl bg-white shadow-2xl outline-none sm:max-h-[90dvh]`}
       >
         <header className="flex shrink-0 items-start gap-3 rounded-t-xl border-b bg-white p-4 sm:p-6">
           <div className="min-w-0 flex-1">
             <h2
               id={titleId}
-              className="break-words text-lg font-bold text-maroon sm:text-2xl"
+              className={`break-words text-lg ${compact ? 'font-semibold text-gray-900' : 'font-bold text-maroon sm:text-2xl'}`}
             >
               {title}
             </h2>

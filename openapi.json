@@ -16100,6 +16100,8 @@
     "schemas": {
       "ScheduleInterval": {
         "type": "object",
+        "description": "Optional lesson_number is a manually entered positive safe integer, allowed only for lesson rows and unique within each weekday (duplicates are rejected). Omitted numbers display a dash; break rows are unnumbered. Duration is unrestricted; end must follow start and intervals cannot overlap. Automatic generation, duration blocks and break configuration are client-only draft tools, not API fields or endpoints; save the resulting intervals through the existing settings update.",
+        "oneOf": [{"properties":{"type":{"enum":["lesson"]}}},{"properties":{"type":{"enum":["break"]}},"not":{"required":["lesson_number"]}}],
         "additionalProperties": false,
         "required": [
           "type",
@@ -16123,7 +16125,8 @@
             "type": "string",
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
             "example": "07:45"
-          }
+          },
+          "lesson_number": {"type":"integer","minimum":1,"maximum":9007199254740991,"example":1}
         }
       },
       "WeeklySchedule": {
