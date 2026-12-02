@@ -5,7 +5,7 @@ import { renderUI } from './helpers/renderUI.js';
 
 test('mobile tables never replace native layout with cards', () => {
   const css = readFileSync('src/index.css', 'utf8');
-  assert.doesNotMatch(css, /display:\s*(block|grid);[\s\S]{0,140}grid-template-columns/);
+  assert.doesNotMatch(css, /(?:\btable|\bthead|\btbody|\btr|\btd|\bth)[^{]*\{[^}]*display:\s*(block|grid)\s*;/);
   assert.doesNotMatch(css, /\.mobile-data-table thead\s*\{\s*position:\s*absolute/);
 });
 

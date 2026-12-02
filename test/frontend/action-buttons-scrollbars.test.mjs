@@ -33,7 +33,7 @@ test('table scrolling instructions are screen-reader-only and scrollbars use sub
   const html = await renderUI(`import React from 'react';import{renderToStaticMarkup}from'react-dom/server';import Region from './src/Components/TableScrollRegion';module.exports=renderToStaticMarkup(<Region><table><tbody><tr><td>Data</td></tr></tbody></table></Region>);`);
   assert.match(html, /<p[^>]*class="sr-only"/);
   assert.match(html, /aria-describedby=/);
-  assert.ok(/className="sr-only">Geser tabel/.test(readFileSync('src/features/LihatJadwalLab/JadwalLab.jsx', 'utf8')), 'schedule scrolling instructions must not be visible');
+  assert.ok(/className="schedule-scroll-hint">Geser tabel/.test(readFileSync('src/features/LihatJadwalLab/JadwalLab.jsx', 'utf8')), 'schedule has the explicitly requested visible scrolling affordance');
   const css = readFileSync('src/index.css', 'utf8');
   assert.match(css, /::-webkit-scrollbar-thumb/);
   assert.match(css, /scrollbar-color:\s*var\(--scrollbar-thumb\) transparent/);

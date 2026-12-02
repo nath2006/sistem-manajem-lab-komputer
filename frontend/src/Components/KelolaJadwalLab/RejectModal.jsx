@@ -1,10 +1,13 @@
 // src/Components/Pengajuan/RejectPengajuanModal.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import ModalContainer from '../DetailModal/ModalContainer'; 
 
 const RejectPengajuanModal = ({ onClose, onSubmit, requestData, isSubmitting }) => {
   const [rejectionReason, setRejectionReason] = useState('');
   const [error, setError] = useState('');
+  const lock = useRef(false);
+  const [pending, setPending] = useState(false);
+  const busy = isSubmitting || pending;
 
   // Reset alasan ketika requestData berubah (modal dibuka untuk request yang berbeda)
   useEffect(() => {
@@ -14,8 +17,9 @@ const RejectPengajuanModal = ({ onClose, onSubmit, requestData, isSubmitting }) 
     }
   }, [requestData]);
 
-  const handleSubmitInternal = (e) => {
+  const handleSubmitInternal = async (e) => {
     if (e) e.preventDefault(); // Mencegah submit form default jika dipanggil dari event form
+    if (lock.current || busy) return;
     if (!rejectionReason.trim()) {
       setError("Alasan penolakan tidak boleh kosong.");
       return;
@@ -23,7 +27,11 @@ const RejectPengajuanModal = ({ onClose, onSubmit, requestData, isSubmitting }) 
     setError('');
     // onSubmit adalah fungsi yang di-pass dari JadwalLab.js untuk menangani pemanggilan API
     if (requestData && requestData.pengajuan_id) {
-      onSubmit(requestData.pengajuan_id, rejectionReason);
+      lock.current = true;
+      setPending(true);
+      try { await onSubmit(requestData.pengajuan_id, rejectionReason); }
+      catch { setError('Penolakan belum berhasil. Silakan coba lagi.'); }
+      finally { lock.current = false; setPending(false); }
     } else {
       setError("Data pengajuan tidak valid.");
     }
@@ -34,14 +42,14 @@ const RejectPengajuanModal = ({ onClose, onSubmit, requestData, isSubmitting }) 
     <button
       type="button" // type="button" agar tidak men-trigger submit form jika ada di dalam <form> tag dan tidak diklik langsung
       onClick={handleSubmitInternal}
-      disabled={isSubmitting}
+      disabled={busy}
       className={`w-full px-5 py-2 text-sm font-semibold text-center rounded-md active:scale-95 focus:outline-none ${
-        isSubmitting 
+        busy
         ? 'bg-gray-400 text-gray-700 cursor-not-allowed' 
-        : 'bg-red-600 hover:bg-red-700 text-white'
+        : 'bg-maroon hover:bg-maroon/90 text-white min-h-11 focus-visible:ring-2 focus-visible:ring-maroon'
       }`}
     >
-      {isSubmitting ? "Mengirim..." : "Kirim Penolakan"}
+      {busy ? "Mengirim..." : "Kirim Penolakan"}
     </button>
   );
 
@@ -50,7 +58,7 @@ const RejectPengajuanModal = ({ onClose, onSubmit, requestData, isSubmitting }) 
     <button
       type="button"
       onClick={onClose}
-      disabled={isSubmitting}
+      disabled={busy}
       className="w-full px-5 py-2 text-sm font-semibold text-center bg-white border-2 rounded-md text-gray-700 border-gray-300 hover:bg-gray-50 active:scale-95 focus:outline-none"
     >
       Batal
@@ -63,7 +71,7 @@ const RejectPengajuanModal = ({ onClose, onSubmit, requestData, isSubmitting }) 
   }
 
   return (
-    <ModalContainer
+    <ModalContainer compact isBusy={busy}
       title={`Tolak Pengajuan Lab oleh ${requestData?.guru_nama || 'Pengguna'}`}
       subtitle="Masukkan alasan penolakan untuk pengajuan jadwal penggunaan laboratorium ini."
       onClose={onClose}
@@ -102,7 +110,7 @@ const RejectPengajuanModal = ({ onClose, onSubmit, requestData, isSubmitting }) 
           <label htmlFor="rejectionReasonModal" className="block mb-1.5 font-medium text-sm">
             Alasan Penolakan <span className="text-red-500">*</span>
           </label>
-          <textarea
+          <textarea disabled={busy}
             id="rejectionReasonModal" // ID unik untuk textarea di dalam modal
             value={rejectionReason}
             onChange={(e) => {

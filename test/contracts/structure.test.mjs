@@ -24,8 +24,13 @@ test('all project test files and review tooling are centralized under root test'
   assert.ok(tests.every(path => path.startsWith(resolve(root, 'test') + (process.platform === 'win32' ? '\\' : '/'))));
 });
 
-test('the single project Markdown document and root OpenAPI spec are present', () => {
-  const markdown = files(root).filter(path => /\.md$/i.test(path));
+test('the project README and OpenAPI spec are present; requested credentials stay local', () => {
+  const credentials = resolve(root, 'readme-baca-credential.md');
+  if (existsSync(credentials)) {
+    const check = spawnSync('git', ['check-ignore', '--quiet', '--', 'readme-baca-credential.md'], { cwd: root });
+    assert.equal(check.status, 0, 'Local credentials must be ignored and untracked');
+  }
+  const markdown = files(root).filter(path => /\.md$/i.test(path) && path !== credentials);
   assert.deepEqual(markdown, [resolve(root, 'README.md')]);
   const readme = readFileSync(markdown[0], 'utf8');
   assert.match(readme, /use case/i);

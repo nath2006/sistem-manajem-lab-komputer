@@ -658,6 +658,14 @@ Prioritas tiket mengikuti dampak dan urgensinya. Target respons dan penyelesaian
 
 Admin dapat mengaktifkan jadwal mingguan pada Pengaturan Sistem, lalu menambahkan pelajaran dan istirahat dengan jam mulai/selesai bebas untuk Senin–Jumat. Hari kosong ditutup; interval tidak boleh tumpang tindih. Pemesanan harus mengikuti batas pelajaran utuh yang bersebelahan tanpa melewati istirahat atau celah. Pengajuan diperiksa lagi terhadap konfigurasi terbaru ketika disetujui. Jadwal yang sudah disetujui tetap ditampilkan walaupun di luar jam konfigurasi baru. Menonaktifkan jadwal mingguan menyimpan `weekly_schedule = null` dan kembali ke jam sekolah/durasi seragam. Terapkan migrasi sebelum deploy: kolom yang belum ada bukan nilai SQL NULL. Jadwal yang bersebelahan diperbolehkan. Saat menyetujui pengajuan, sistem memeriksa bentrok sekali lagi dan menolak pengajuan jika waktunya sudah terpakai. Guru dapat melihat hasilnya melalui menu status pengajuan.
 
+### Penyusunan jadwal pelajaran
+
+Pada Pengaturan Sekolah, mode **Manual** menyunting satu hari; **Salin jadwal antarhari** menyalin hanya ke hari yang dipilih dengan konfirmasi penggantian. Mode **Otomatis** membuat draf di browser: pilih hari, jam buka/tutup, durasi pelajaran, dan interval istirahat. Blok waktu opsional memungkinkan durasi berbeda (misalnya pagi 45 menit, sore 40 menit); blok harus berurutan tanpa celah dari buka sampai tutup, dan setiap istirahat harus berada utuh dalam satu blok. Rentang yang tidak habis dibagi durasi ditolak tanpa memotong waktu atau mengubah sebagian draf. Penggantian hari berisi jadwal memerlukan konfirmasi; hari lain tetap utuh.
+
+Nomor pelajaran manual adalah bilangan bulat positif aman, unik dalam satu hari; data lama boleh tanpa nomor (ditampilkan `-`). Istirahat tidak memiliki nomor. Tampilan jadwal, pratinjau, dan PDF menggunakan satu tabel Senin–Jumat dengan Waktu dan Jam Pelajaran Ke; perbedaan nomor/batas antarhari ditampilkan pada sel hari terkait. Di layar sempit, tabel digeser secara lokal dengan kedua kolom identitas tetap terlihat.
+
+Pembuatan otomatis dan blok durasi **hanya fitur klien**, bukan endpoint baru atau properti API. Hanya interval hasil akhirnya dikirim sebagai `weekly_schedule` melalui penyimpanan Pengaturan yang sudah ada (`PUT /settings`); perubahan draf tidak disimpan sampai tombol Simpan ditekan. Validasi server menolak nomor duplikat per hari dan nomor pada istirahat. Tidak ada migrasi tambahan untuk nomor pelajaran di dalam JSON yang sudah tersedia.
+
 ## Keamanan dan batas operasional
 
 Gunakan aplikasi di jaringan yang aksesnya dikelola sekolah. Sebelum membuka akses dari internet, periksa konfigurasi HTTPS, izin pengguna, upload, dan backup database. File upload yang disajikan sebagai berkas statis tidak otomatis menjadi privat hanya karena menu aplikasinya membutuhkan login.
