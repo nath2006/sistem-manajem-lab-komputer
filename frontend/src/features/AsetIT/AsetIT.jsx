@@ -14,7 +14,7 @@ import InventoryExportMenu from "../../Components/InventoryExportMenu";
 import { useSettings } from "../../Context/SettingsContext";
 import { getDocumentBranding } from "../../utils/documentBranding";
 const filterControl =
-  "min-h-11 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 text-sm focus:ring-maroon";
+  "min-h-11 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 text-sm focus:ring-maroon mt-2";
 export default function AsetIT() {
   useTitle("Aset IT Operasional");
   const { state: user } = useContext(AuthContext);
@@ -161,8 +161,8 @@ export default function AsetIT() {
           </p>
         )}
         <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:flex lg:items-end">
-          <label className="min-w-0 flex-1 space-y-1 text-sm font-medium text-gray-700">
-            <span>Kategori aset</span>
+          <label className="min-w-0 flex-1 space-y-1 text-sm font-medium text-gray-700 ">
+            <span className="">Kategori aset</span>
             <select
               aria-label="Filter kategori"
               className={filterControl}
