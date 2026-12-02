@@ -7,7 +7,7 @@ import { loadPlan } from '../../backend/migrate.js';
 const require = createRequire(new URL('../../backend/package.json', import.meta.url));
 const bcrypt = require('bcrypt');
 const target = new URL('../../setup-databse.sql', import.meta.url);
-const legacyTarget = new URL('../../setup-database.sql', import.meta.url);
+
 const plan = loadPlan();
 // Only reviewed fresh-install adaptations: fail on existing tables/seed conflicts;
 // pin the baseline engine rather than inheriting a server's default engine.
@@ -20,7 +20,7 @@ const history = plan.map(m => `('${m.id}','${m.checksum}','applied',UTC_TIMESTAM
 function render(hash) {
   return `-- INSTALASI BARU SAJA - MySQL 8, struktur terbaru + seed, bukan dump data.
 -- Buat/pilih database KOSONG sendiri (disarankan utf8mb4_unicode_ci).
--- Canonical: setup-databse.sql; setup-database.sql adalah salinan kompatibilitas identik.
+-- Canonical: setup-databse.sql; satu-satunya snapshot SQL instalasi baru di root.
 -- Dari root repositori: mysql --default-character-set=utf8mb4 -u USER_DB -p DATABASE < setup-databse.sql
 -- USER_DB adalah akun MySQL milik operator, bukan akun aplikasi di bawah.
 -- GUI: pilih database kosong dan jalankan SELURUH file sebagai script dengan DELIMITER.
@@ -95,11 +95,11 @@ if (process.argv.includes('--write')) {
   const hash = await bcrypt.hash('admin', 12);
   assert.equal(await bcrypt.compare('admin', hash), true);
   writeFileSync(target, render(hash));
-  writeFileSync(legacyTarget, render(hash));
+
 }
 assert.ok(existsSync(target), 'setup-databse.sql fresh-install artifact must exist');
 const sql = readFileSync(target, 'utf8').replace(/\r\n/g, '\n');
-assert.equal(readFileSync(legacyTarget, 'utf8').replace(/\r\n/g, '\n'), sql, 'Legacy compatibility copy must not drift');
+assert.equal(existsSync(new URL('../../setup-database.sql', import.meta.url)), false, 'Obsolete root SQL copy must stay removed');
 const hashes = sql.match(/\$2[aby]\$12\$[./A-Za-z0-9]{53}/g) || [];
 assert.equal(hashes.length, 1, 'Exactly one bcrypt cost-12 seed');
 assert.equal(await bcrypt.compare('admin', hashes[0]), true);

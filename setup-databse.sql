@@ -1,6 +1,6 @@
 -- INSTALASI BARU SAJA - MySQL 8, struktur terbaru + seed, bukan dump data.
 -- Buat/pilih database KOSONG sendiri (disarankan utf8mb4_unicode_ci).
--- Canonical: setup-databse.sql; setup-database.sql adalah salinan kompatibilitas identik.
+-- Canonical: setup-databse.sql; satu-satunya snapshot SQL instalasi baru di root.
 -- Dari root repositori: mysql --default-character-set=utf8mb4 -u USER_DB -p DATABASE < setup-databse.sql
 -- USER_DB adalah akun MySQL milik operator, bukan akun aplikasi di bawah.
 -- GUI: pilih database kosong dan jalankan SELURUH file sebagai script dengan DELIMITER.

@@ -325,6 +325,20 @@ Pasang source rilis yang ditinjau tanpa menghapus `.env` atau upload. Jalankan k
 
 **Khusus instalasi baru pada database kosong yang telah disetujui. Bukan prosedur upgrade atau perintah untuk database aktif.** Langkah ini dipakai development maupun production; pilih satu target yang benar. DDL MySQL auto-commit. Hentikan bila target atau struktur berbeda dari yang diharapkan.
 
+### Alternatif import SQL lengkap untuk VPS baru
+
+Setelah membuat database kosong dan akun runtime seperti langkah 1, import **`setup-databse.sql`** dari root dengan akun operator MySQL yang memiliki hak DDL/routine sesuai header file:
+
+```sh
+mysql --default-character-set=utf8mb4 -u USER_DB -p DATABASE < setup-databse.sql
+```
+
+File ini menyediakan seluruh skema terbaru, seed Admin, dan jurnal checksum runner aplikasi. Jika memilih import ini, **lewati langkah 2 dan 3** di bawah: jangan membuat Admin kedua. Kredensial bootstrap tersedia pada `readme-baca-credential.md` lokal, bukan di Git; ganti password dan email placeholder Admin sebelum membuka akses internet. Import hanya mendukung MySQL 8 dan menolak database yang sudah memiliki tabel/view. Kegagalan DDL dapat meninggalkan skema parsial; jangan mengulang import untuk memperbaikinya.
+
+**Tidak perlu menjalankan Prisma migrate** setelah import; tetap jalankan `(cd backend && npx --no-install prisma generate)` untuk menghasilkan client. Verifikasi/adopsi metadata menggunakan `npm run db:migrate -- --database DATABASE` dengan konfigurasi target yang cocok. Untuk database yang sudah berisi data, buat dan uji backup lalu gunakan runner migrasi, bukan file instalasi baru ini. SQL baseline di `backend/prisma/migrations/` dan SQL fitur di `backend/migrations/` tetap diperlukan oleh `loadPlan()`; jangan dihapus.
+
+Langkah berikut adalah alternatif instalasi melalui runner, bukan tambahan setelah import SQL lengkap.
+
 <details>
 <summary>1. Buat database kosong dan akun runtime dengan administrator MySQL</summary>
 
