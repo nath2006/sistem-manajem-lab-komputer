@@ -11,8 +11,7 @@ const Footer = () => {
           className="text-sm md:text-md"
           style={{ color: "var(--dashboard-accent, var(--color-maroon))" }}
         >
-          Copyright © 2025. {settings.school_name}. Develop by nath2006 (github
-          username)
+          Copyright © 2025. {settings.school_name}.
         </p>
         <p
           className="text-sm mt-1"
@@ -21,7 +20,7 @@ const Footer = () => {
               "var(--dashboard-accent, color-mix(in srgb, var(--color-maroon) 80%, transparent))",
           }}
         >
-          Versi 1.0.2
+          Versi 2.0.2
         </p>
       </div>
     </footer>

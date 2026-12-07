@@ -26,7 +26,7 @@ test('actual schedule submit fails closed without loaded settings and follows ad
   const render=()=>{index=0;return module.exports.default();};
   const form=()=>render().props.children;
   render();
-  state[0]={lab_id:'1',tanggal_pakai:'2099-11-05',jam_mulai:'08:00',jam_selesai:'09:00',kelas:'X',mata_pelajaran:'Komputer',kegiatan:'Belajar'};
+  state[0]=[{lab_id:'1',tanggal_pakai:'2099-11-05',jam_mulai:'08:00',jam_selesai:'09:00',kelas:'X',mata_pelajaran:'Komputer',kegiatan:'Belajar'}];
   const submit=async()=>form().props.onSubmit({preventDefault(){}});
   await submit(); assert.equal(posted.length,0); assert.match(form().props.error,/belum dimuat/);
   settings.loaded=true; settings.loading=true;

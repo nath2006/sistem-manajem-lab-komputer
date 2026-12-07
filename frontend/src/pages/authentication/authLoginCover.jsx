@@ -188,7 +188,8 @@ const LoginPage = () => {
                     </div>
                     <h2 className="mt-4 text-lg md:text-2xl font-bold text-maroon">
                     {/* Selamat Datang di Sistem Informasi Manajemen <br/>Laboratorium Komputer — {settings.school_name} */}
-                    Selamat Datang di Sistem Informasi Manajemen <br/>Laboratorium Komputer
+                    Selamat Datang di Sistem Pengelolaan  <br/>
+                    Layanan dan Infrastruktur IT
                     </h2>
                 </div>
                 {/* Bagian teks Login di bawah header */}

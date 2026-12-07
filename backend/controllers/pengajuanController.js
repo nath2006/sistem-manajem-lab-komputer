@@ -3,6 +3,49 @@ import { createSettingsService } from '../services/settingsService.js';
 import { validateScheduleTime } from '../../shared/schedule.mjs';
 const settingsService = createSettingsService(db);
 
+// Bulk requests use the authenticated user; each row carries its own schedule fields.
+export const createBulkPengajuan = async (req, res) => {
+  if (!req.user_id || !req.user?.role) return res.status(401).json({ error: 'Unauthorized' });
+  const rows = req.body?.jadwal;
+  if (!Array.isArray(rows) || !rows.length) return res.status(400).json({ error: 'Jadwal wajib berupa daftar yang tidak kosong.' });
+  const time = /^([01]\d|2[0-3]):[0-5]\d(?::00)?$/;
+  const fail = (index, error) => res.status(400).json({ error, index });
+  let connection, started = false;
+  try {
+    const settings = await settingsService.get();
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || !Number.isSafeInteger(Number(r.lab_id)) || Number(r.lab_id) < 1 || !['kelas','mata_pelajaran','kegiatan'].every(k => typeof r[k] === 'string' && r[k].trim()) || typeof r.tanggal_pakai !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.tanggal_pakai)) return fail(i, 'Data jadwal tidak valid atau belum lengkap.');
+      const date = new Date(`${r.tanggal_pakai}T00:00:00Z`);
+      if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== r.tanggal_pakai || typeof r.jam_mulai !== 'string' || typeof r.jam_selesai !== 'string' || !time.test(r.jam_mulai) || !time.test(r.jam_selesai)) return fail(i, 'Tanggal atau jam tidak valid.');
+      const error = validateScheduleTime(r.jam_mulai, r.jam_selesai, settings, r.tanggal_pakai);
+      if (error) return fail(i, error);
+      if (rows.slice(0, i).some(p => String(Number(p.lab_id)) === String(Number(r.lab_id)) && p.tanggal_pakai === r.tanggal_pakai && p.jam_mulai.slice(0,5) < r.jam_selesai.slice(0,5) && r.jam_mulai.slice(0,5) < p.jam_selesai.slice(0,5))) return fail(i, 'Jadwal bentrok dengan jadwal lain dalam pengajuan.');
+    }
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    started = true;
+    // ponytail: serializes bulk writers per lab; other scheduling writers must adopt this lock for global concurrency safety.
+    for (const id of [...new Set(rows.map(r => Number(r.lab_id)))].sort((a,b) => a-b)) {
+      const [labs] = await connection.query('SELECT lab_id FROM laboratorium WHERE lab_id = ? FOR UPDATE', [id]);
+      if (!labs.length) { await connection.rollback(); started = false; return res.status(400).json({ error: 'Lab tidak ditemukan.' }); }
+    }
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i], params = [r.lab_id, r.tanggal_pakai, r.jam_mulai, r.jam_selesai];
+      const [pending] = await connection.query(`SELECT pengajuan_id FROM pengajuan_lab WHERE lab_id = ? AND tanggal_pakai = ? AND NOT (jam_selesai <= ? OR jam_mulai >= ?) AND status IN ('Menunggu', 'Disetujui') FOR UPDATE`, params);
+      const [occupied] = await connection.query(`SELECT jadwal_id FROM jadwal_lab WHERE lab_id = ? AND tanggal = ? AND NOT (jam_selesai <= ? OR jam_mulai >= ?) AND status = 'Terisi' FOR UPDATE`, params);
+      if (pending.length || occupied.length) { await connection.rollback(); started = false; return fail(i, 'Jadwal bentrok dengan pengajuan atau jadwal lab yang ada.'); }
+      await connection.query(`INSERT INTO pengajuan_lab (lab_id, guru_id, tanggal_pakai, jam_mulai, jam_selesai, kelas, mata_pelajaran, kegiatan, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Menunggu')`, [r.lab_id, req.user_id, r.tanggal_pakai, r.jam_mulai, r.jam_selesai, r.kelas, r.mata_pelajaran, r.kegiatan]);
+    }
+    await connection.commit(); started = false;
+    return res.status(201).json({ message: 'Pengajuan jadwal berhasil dibuat dan sedang menunggu persetujuan.', count: rows.length });
+  } catch (error) {
+    if (started) { try { await connection.rollback(); } catch { connection.destroy(); connection = null; } }
+    console.error('Error creating bulk pengajuan:', error);
+    return res.status(500).json({ error: 'Server error' });
+  } finally { if (connection) connection.release(); }
+};
+
 // Di dalam controllers/pengajuanLabController.js
 
 export const createPengajuan = async (req, res) => {

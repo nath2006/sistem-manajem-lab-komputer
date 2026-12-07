@@ -27,4 +27,9 @@ test('milestones show original fault, every repair attempt, actor, and current r
  }));
  for(const label of ['Bermasalah','Gagal','Berhasil','Uji kabel','Ganti PSU','Teknisi A','Teknisi B','Sudah Ditangani'])assert.ok(html.includes(label),label);
  assert.ok(html.includes('<ol'));assert.ok(html.indexOf('Uji kabel')<html.indexOf('Ganti PSU'));
+ const items = [...html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(match => match[1]);
+ assert.equal(items.length, 4);
+ for (const item of items) assert.match(item, /<svg\b[^>]*aria-hidden="true"/, 'each milestone has a decorative icon and a readable title');
+ assert.notEqual(items[0].match(/<svg[\s\S]*?<\/svg>/)?.[0], items[1].match(/<svg[\s\S]*?<\/svg>/)?.[0], 'inspection and queue use different icons');
+ assert.notEqual(items[1].match(/<svg[\s\S]*?<\/svg>/)?.[0], items[2].match(/<svg[\s\S]*?<\/svg>/)?.[0], 'queue and repair use different icons');
 });

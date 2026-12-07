@@ -12322,6 +12322,34 @@
         ]
       }
     },
+    "/api/pengajuan/create-bulk": {
+      "post": {
+        "operationId": "post__api_pengajuan_create_bulk",
+        "x-mounted": true,
+        "x-source": ["backend/index.js", "backend/router/pengajuanLabRoutes.js", "backend/controllers/pengajuanController.js"],
+        "tags": ["pengajuan"],
+        "summary": "Ajukan beberapa jadwal sekaligus",
+        "description": "Guru, Kepala Lab, dan Admin mengajukan untuk akun sendiri. Semua jadwal disimpan dalam satu transaksi; jika ada yang tidak valid atau bentrok, tidak ada yang disimpan. Persetujuan tetap per jadwal.",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object", "required": ["jadwal"],
+            "properties": {"jadwal": {"type": "array", "minItems": 1, "items": {
+              "type": "object", "required": ["lab_id", "tanggal_pakai", "jam_mulai", "jam_selesai", "kelas", "mata_pelajaran", "kegiatan"],
+              "properties": {"lab_id": {"type": "integer"}, "tanggal_pakai": {"type": "string", "format": "date"}, "jam_mulai": {"type": "string"}, "jam_selesai": {"type": "string"}, "kelas": {"type": "string"}, "mata_pelajaran": {"type": "string"}, "kegiatan": {"type": "string"}}
+            }}}
+          }}}
+        },
+        "responses": {
+          "201": {"description": "Semua pengajuan dibuat; respons berisi message dan count."},
+          "400": {"description": "Data tidak valid atau jadwal bentrok; respons dapat menyertakan index berbasis nol."},
+          "401": {"description": "Tidak terautentikasi."},
+          "403": {"description": "Peran tidak diizinkan."},
+          "500": {"description": "Kesalahan server."}
+        }
+      }
+    },
     "/api/pengajuan/create": {
       "post": {
         "operationId": "post__api_pengajuan_create",

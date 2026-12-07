@@ -1,3 +1,5 @@
+import { MilestoneMarker } from '../../Components/Pemeriksaan/MaintenanceMilestones';
+import { FaClipboardList, FaUserCheck, FaPlay, FaWrench, FaCheckCircle, FaClock, FaComment, FaUndo, FaTimes, FaArrowUp } from 'react-icons/fa';
 import LoadingSkeleton from '../../Components/Loading/Skeleton';
 import { Link } from 'react-router-dom';
 import { field, button, statuses, labels } from './ticketingUi';
@@ -37,6 +39,36 @@ export function SourceNotice({ sourceId, role }) {
         </Link>
       )}
     </p>
+  );
+}
+const eventIcons = { created: FaClipboardList, imported: FaClipboardList, assign: FaUserCheck, start: FaPlay, resume: FaPlay, pending: FaClock, resolve: FaWrench, close: FaCheckCircle, reopen: FaUndo, cancel: FaTimes, escalate: FaArrowUp, comment: FaComment };
+
+export function TicketHistory({ events }) {
+  return (
+                      <section>
+                        <h3 className="font-semibold text-maroon">
+                          Riwayat & milestone (append-only)
+                        </h3>
+                        <ol className="relative mt-3 ml-2 border-l-2 border-gray-200">
+                          {(events || []).map((event) => (
+                            <li key={event.event_id} className="relative mb-5 ml-5 last:mb-0">
+                              <MilestoneMarker icon={eventIcons[event.action] || FaComment} success={event.action === 'close'} />
+                              <strong>
+                                {({ created: 'Tiket dibuat', imported: 'Tiket diimpor' })[event.action] || labels[event.action] || event.action}
+                              </strong>
+                              <p className="text-sm text-gray-500">
+                                {date(event.created_at)} ·{' '}
+                                {event.actor_name || 'Sistem'} ·{' '}
+                                {event.from_status || '—'} →{' '}
+                                {event.to_status || '—'}
+                              </p>
+                              <p className="whitespace-pre-wrap">
+                                {event.note}
+                              </p>
+                            </li>
+                          ))}
+                        </ol>
+                      </section>
   );
 }
 export default function Ticketing() {
@@ -423,29 +455,7 @@ export default function Ticketing() {
                       />
 {actions.length > 0 && <TicketActionForm options={options} detail={detail} state={state} saving={saving} closeModal={closeModal} onSubmit={payload => mutate(() => api.post(`/tickets/${detail.ticket_id}/actions`, payload), () => openDetail(detail.ticket_id))} />}
 {manager && !isTerminal(detail.status) && <TicketClassificationForm options={options} detail={detail} saving={saving} closeModal={closeModal} onSubmit={payload => mutate(() => api.put(`/tickets/${detail.ticket_id}`, payload), () => openDetail(detail.ticket_id))} />}
-                      <section>
-                        <h3 className="font-semibold text-maroon">
-                          Riwayat & milestone (append-only)
-                        </h3>
-                        <ol className="mt-3 space-y-4 border-l-2 border-maroon pl-4">
-                          {(detail.events || []).map((event) => (
-                            <li key={event.event_id}>
-                              <strong>
-                                {labels[event.action] || event.action}
-                              </strong>
-                              <p className="text-sm text-gray-500">
-                                {date(event.created_at)} ·{' '}
-                                {event.actor_name || 'Sistem'} ·{' '}
-                                {event.from_status || '—'} →{' '}
-                                {event.to_status || '—'}
-                              </p>
-                              <p className="whitespace-pre-wrap">
-                                {event.note}
-                              </p>
-                            </li>
-                          ))}
-                        </ol>
-                      </section>
+                      <TicketHistory events={detail.events} />
                     </div>
                   )
                 ))}

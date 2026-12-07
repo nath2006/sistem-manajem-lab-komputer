@@ -17,7 +17,7 @@ const AddJadwalLab = () => {
   const navigate = useNavigate();
  
 
-  const [formData, setFormData] = useState({
+  const [entries, setEntries] = useState([{
     lab_id: "",
     tanggal_pakai: "",
     jam_mulai: "",
@@ -25,7 +25,7 @@ const AddJadwalLab = () => {
     kelas: "",
     mata_pelajaran: "",
     kegiatan: "Jadwal Biasa", 
-  });
+  }]);
   const { settings, loaded: settingsLoaded, loading: settingsLoading, error: settingsError, reloadSettings } = useSettings();
   const settingsReady = settingsLoaded && !settingsLoading && !settingsError;
   const [labs, setLabs] = useState([]);
@@ -63,78 +63,44 @@ const AddJadwalLab = () => {
     fetchLabs();
   }, []);
 
-  const handleChange = (e) => {
+  const handleChange = (index, e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setEntries((prev) => prev.map((entry, i) => i === index ? { ...entry, [name]: value } : entry));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setError("");
 
-    const scheduleError = validateScheduleTime(formData.jam_mulai, formData.jam_selesai, settings, formData.tanggal_pakai);
-    if (!settingsReady || scheduleError) {
-      setError(!settingsReady ? 'Konfigurasi jadwal belum dimuat.' : scheduleError);
+    if (!settingsReady) {
+      setError('Konfigurasi jadwal belum dimuat.');
       setIsSubmitting(false);
       return;
     }
-    // Validasi dasar
-    if (
-      !formData.lab_id ||
-      !formData.tanggal_pakai ||
-      !formData.jam_mulai ||
-      !formData.jam_selesai ||
-      !formData.kelas.trim() ||
-      !formData.mata_pelajaran.trim() ||
-      !formData.kegiatan.trim()
-    ) {
-      setError("Semua field yang ditandai bintang (*) wajib diisi.");
-      setIsSubmitting(false);
-      return;
+    for (const [index, formData] of entries.entries()) {
+      let message = '';
+      if (!formData.lab_id || !formData.tanggal_pakai || !formData.jam_mulai || !formData.jam_selesai ||
+          !formData.kelas.trim() || !formData.mata_pelajaran.trim() || !formData.kegiatan.trim()) {
+        message = 'Semua field yang ditandai bintang (*) wajib diisi.';
+      } else {
+        message = validateScheduleTime(formData.jam_mulai, formData.jam_selesai, settings, formData.tanggal_pakai);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const selectedDate = new Date(formData.tanggal_pakai + 'T00:00:00');
+        if (!message && selectedDate < today) message = 'Tanggal pakai tidak boleh kurang dari tanggal hari ini.';
+      }
+      if (message) {
+        setError(entries.length > 1 ? `Jadwal ${index + 1}: ${message}` : message);
+        setIsSubmitting(false);
+        return;
+      }
     }
-
-    // Validasi jam mulai vs jam selesai
-    if (formData.jam_mulai >= formData.jam_selesai) {
-      setError("Jam mulai harus sebelum jam selesai.");
-      setIsSubmitting(false);
-      return;
-    }
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0); 
-    const selectedDate = new Date(formData.tanggal_pakai);
-    selectedDate.setHours(0, 0, 0, 0); 
-
-    if (selectedDate < today) {
-      setError("Tanggal pakai tidak boleh kurang dari tanggal hari ini.");
-      setIsSubmitting(false);
-      return;
-    }
-
-    const payload = {
-      lab_id: formData.lab_id,
-      tanggal_pakai: formData.tanggal_pakai,
-      jam_mulai: formData.jam_mulai, 
-      jam_selesai: formData.jam_selesai, 
-      kelas: formData.kelas,
-      mata_pelajaran: formData.mata_pelajaran,
-      kegiatan: formData.kegiatan,
-    };
-
-
-    console.log(
-      "AddJadwalLab - handleSubmit: Payload yang akan dikirim:",
-      payload
-    );
-
-    // ... (kode sebelum try-catch tetap sama)
 
     try {
-      await post("/pengajuan/create", payload); 
+      await post(entries.length === 1 ? "/pengajuan/create" : "/pengajuan/create-bulk",
+        entries.length === 1 ? entries[0] : { jadwal: entries }); 
 
       navigate("/riwayat-pengajuan", {
         // Atau halaman lain yang relevan
@@ -229,19 +195,21 @@ const AddJadwalLab = () => {
         </div>}
         {/* Baris 1: Lab dan Tanggal Pakai */}
         {loadingLabs || (!settingsLoaded && settingsLoading && !settingsError) ? <LoadingSkeleton variant="form" label="Memuat konfigurasi dan laboratorium..." /> : <>
+        {entries.map((formData, index) => <fieldset key={index} disabled={isSubmitting} className="border border-gray-200 rounded-lg p-4 mb-4">
+          <legend className="px-2 font-medium">Jadwal {index + 1}</legend>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
           <div className="mb-1">
             <label
-              htmlFor="lab_id"
+              htmlFor={`lab_id-${index}`}
               className="block mb-1.5 text-sm font-medium text-gray-700"
             >
               Pilih Laboratorium <span className="text-red-500">*</span>
             </label>
             <select
-              id="lab_id"
+              id={`lab_id-${index}`}
               name="lab_id"
               value={formData.lab_id}
-              onChange={handleChange}
+              onChange={(e) => handleChange(index, e)}
               required
               className="shadow-sm bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5"
               disabled={loadingLabs || labs.length === 0}
@@ -268,17 +236,17 @@ const AddJadwalLab = () => {
           </div>
           <div className="mb-1">
             <label
-              htmlFor="tanggal_pakai"
+              htmlFor={`tanggal_pakai-${index}`}
               className="block mb-1.5 text-sm font-medium text-gray-700"
             >
               Tanggal Pakai <span className="text-red-500">*</span>
             </label>
             <input
               type="date"
-              id="tanggal_pakai"
+              id={`tanggal_pakai-${index}`}
               name="tanggal_pakai"
               value={formData.tanggal_pakai}
-              onChange={handleChange}
+              onChange={(e) => handleChange(index, e)}
               className="shadow-sm bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5"
               required
               min={new Date().toISOString().split("T")[0]} // Minimal tanggal hari ini
@@ -290,7 +258,7 @@ const AddJadwalLab = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 mt-4">
           <div className="mb-1">
             <label
-              htmlFor="jam_mulai"
+              htmlFor={`jam_mulai-${index}`}
               className="block mb-1.5 text-sm font-medium text-gray-700"
             >
               Jam Mulai <span className="text-red-500">*</span>
@@ -300,17 +268,17 @@ const AddJadwalLab = () => {
               min={settings.weekly_schedule ? undefined : settings.schedule_start || '07:00'}
               max={settings.weekly_schedule ? undefined : settings.schedule_end || '17:00'}
               step="60"
-              id="jam_mulai"
+              id={`jam_mulai-${index}`}
               name="jam_mulai"
               value={formData.jam_mulai}
-              onChange={handleChange}
+              onChange={(e) => handleChange(index, e)}
               required
               className="shadow-sm bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5"
             />
           </div>
           <div className="mb-1">
             <label
-              htmlFor="jam_selesai"
+              htmlFor={`jam_selesai-${index}`}
               className="block mb-1.5 text-sm font-medium text-gray-700"
             >
               Jam Selesai <span className="text-red-500">*</span>
@@ -320,10 +288,10 @@ const AddJadwalLab = () => {
               min={settings.weekly_schedule ? undefined : settings.schedule_start || '07:00'}
               max={settings.weekly_schedule ? undefined : settings.schedule_end || '17:00'}
               step="60"
-              id="jam_selesai"
+              id={`jam_selesai-${index}`}
               name="jam_selesai"
               value={formData.jam_selesai}
-              onChange={handleChange}
+              onChange={(e) => handleChange(index, e)}
               required
               className="shadow-sm bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5"
             />
@@ -335,17 +303,17 @@ const AddJadwalLab = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 mt-4">
           <div className="mb-1">
             <label
-              htmlFor="kelas"
+              htmlFor={`kelas-${index}`}
               className="block mb-1.5 text-sm font-medium text-gray-700"
             >
               Kelas <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
-              id="kelas"
+              id={`kelas-${index}`}
               name="kelas"
               value={formData.kelas}
-              onChange={handleChange}
+              onChange={(e) => handleChange(index, e)}
               className="shadow-sm bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5"
               placeholder="Mis: XII PPLG 1"
               required
@@ -353,17 +321,17 @@ const AddJadwalLab = () => {
           </div>
           <div className="mb-1">
             <label
-              htmlFor="mata_pelajaran"
+              htmlFor={`mata_pelajaran-${index}`}
               className="block mb-1.5 text-sm font-medium text-gray-700"
             >
               Mata Pelajaran <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
-              id="mata_pelajaran"
+              id={`mata_pelajaran-${index}`}
               name="mata_pelajaran"
               value={formData.mata_pelajaran}
-              onChange={handleChange}
+              onChange={(e) => handleChange(index, e)}
               className="shadow-sm bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5"
               placeholder="Mis: Pemrograman Web"
               required
@@ -374,22 +342,25 @@ const AddJadwalLab = () => {
         {/* Kegiatan */}
         <div className="mt-4 mb-1">
           <label
-            htmlFor="kegiatan"
+            htmlFor={`kegiatan-${index}`}
             className="block mb-1.5 text-sm font-medium text-gray-700"
           >
             Kegiatan <span className="text-red-500">*</span>
           </label>
           <textarea
-            id="kegiatan"
+            id={`kegiatan-${index}`}
             name="kegiatan"
             rows="3"
             value={formData.kegiatan}
-            onChange={handleChange}
+            onChange={(e) => handleChange(index, e)}
             className="shadow-sm bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5"
             placeholder="Mis: Praktikum Basis Data, Ujian Praktik, dll."
             required
           />
         </div>
+        {entries.length > 1 && <button type="button" className="mt-4 min-h-11 px-4 border border-red-600 text-red-600 rounded-lg hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600" onClick={() => setEntries((prev) => prev.filter((_, i) => i !== index))}>Hapus Jadwal {index + 1}</button>}
+        </fieldset>)}
+        <button type="button" disabled={isSubmitting} className="min-h-11 px-4 border border-blue-600 text-blue-600 rounded-lg" onClick={() => setEntries((prev) => [...prev, { lab_id: '', tanggal_pakai: '', jam_mulai: '', jam_selesai: '', kelas: '', mata_pelajaran: '', kegiatan: 'Jadwal Biasa' }])}>Tambah Jadwal</button>
         </>}
       </FormContainer>
     </Dashboard>

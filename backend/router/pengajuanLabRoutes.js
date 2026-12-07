@@ -1,6 +1,7 @@
 import express from "express";
 import {
   createPengajuan,
+  createBulkPengajuan,
   getPengajuanMenunggu,
   approvePengajuan,
   rejectPengajuan,
@@ -19,6 +20,8 @@ router.post("/create",
   authorizeRoles(["Guru", "Kepala Lab", "Admin"]),
   createPengajuan
 );
+
+router.post('/create-bulk', verifyToken, authorizeRoles(['Guru', 'Kepala Lab', 'Admin']), createBulkPengajuan);
 
 // Rute untuk mendapatkan daftar pengajuan yang statusnya 'Menunggu'
 // Kepala Lab hanya melihat lab yang dikelolanya. Admin melihat semua atau bisa filter by lab_id.

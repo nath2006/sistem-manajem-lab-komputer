@@ -6,6 +6,9 @@
 *.pem
 *.key
 
+#hidden diagram
+diagram/*
+
 # Installed dependencies and generated build output.
 node_modules/
 frontend/dist/
