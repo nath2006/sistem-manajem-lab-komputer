@@ -1,6 +1,6 @@
-import { Prisma, $Enums } from '@prisma/client';
+import client from '@prisma/client';
 
-const ENUM_OBJECT = ($Enums && $Enums.user_role) || (Prisma && Prisma.user_role);
+const ENUM_OBJECT = client.$Enums?.user_role || client.user_role || client.Prisma?.user_role;
 const VALID_VALUES = Object.values(ENUM_OBJECT);
 const VALID_SET = new Set(VALID_VALUES);
 const VALID_LOWER = VALID_VALUES.map((v) => v.toLowerCase());
