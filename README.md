@@ -6,6 +6,8 @@ Tujuannya agar sekolah bisa mengetahui perangkat yang tersedia, kondisi barang, 
 
 Aplikasi memakai React 19 dan Vite di frontend, Express 5 di backend, serta MySQL untuk menyimpan data.
 
+Klien Android memakai backend yang sama. Lihat [panduan setup mobile Flutter](mobile/SETUP.md).
+
 [Fitur dan peran](#fitur-dan-lima-peran) · [Cara kerja](#cara-kerja) · [Menjalankan lokal](#development-lokal) · [Production server](#production-server) · [Pengujian](#struktur-dan-pengujian) · [API](#dokumentasi-api) · [Diagram](#diagram-sistem) · [Keamanan](#keamanan-dan-batas-operasional)
 
 ## Fitur dan lima peran

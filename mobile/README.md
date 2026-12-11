@@ -1,6 +1,28 @@
 # Rencana aplikasi mobile
 
-Dokumen onboarding untuk **aplikasi Flutter/Dart yang direncanakan**, bukan aplikasi yang sudah dibuat atau dapat dijalankan. Belum ada scaffold, perintah setup, atau alamat server mobile yang ditetapkan. Gunakan backend yang ada tanpa mengubah backend; tentukan alamat API yang dapat dijangkau perangkat bersama pengelola instalasi. Jangan menyimpan kredensial atau secret dalam repository.
+Untuk clone, setup laptop baru, menjalankan emulator, atau memakai API hosting, buka [Panduan Setup Android](SETUP.md).
+
+Klien Flutter Android ada di `mobile/lab_mobile/`. Menu sesuai peran mencakup jadwal mingguan, pengajuan beberapa slot dan status, persetujuan/penolakan, tiket layanan, inventaris, dan verifikasi QR publik. Sesi dan cache baca yang diizinkan hanya di memori; draft pengajuan memakai penyimpanan aman per akun. Muat ulang layar untuk memperbarui data offline; tidak ada pengiriman mutasi otomatis. Gunakan database review dan akun uji untuk verifikasi yang login atau menulis data. Jangan menyimpan kredensial atau secret dalam repository.
+
+Untuk emulator Android di PC yang menjalankan backend pada port `5500`, jalankan dari `mobile/lab_mobile/`:
+
+```bash
+flutter run --dart-define=API_ORIGIN=http://10.0.2.2:5500
+flutter test --dart-define=QR_PUBLIC_ORIGIN=https://school.example ../../test/mobile
+```
+
+Sesuaikan port dengan backend yang aktif. `10.0.2.2` mengarah ke host dari emulator Android; penggunaan HTTP lokal ini hanya untuk debug. Tanpa pengaturan server yang dapat dijangkau, layar tetap memakai identitas bawaan.
+
+### Struktur kode Flutter
+
+- `lib/main.dart` adalah entry point. `lib/app/` mengatur startup, sesi, penyegaran branding, dan navigasi.
+- `lib/core/` berisi konfigurasi origin serta klien HTTP. `lib/features/` berisi layar, model, dan penyimpanan masing-masing fitur.
+- `lib/theme/web_theme.dart` memetakan token web ke komponen Flutter. `primary_color` diambil dari `GET /api/settings/public` saat mulai, saat aplikasi kembali aktif, dan setiap 30 detik di foreground. Respons gagal atau warna invalid tidak menghapus warna valid terakhir di memori.
+- Untuk mencoba, simpan warna utama lewat Pengaturan web lalu buka kembali aplikasi atau tunggu siklus penyegaran tanpa menutupnya. Warna tombol dan kartu utama mengikuti warna turunan web yang terbaca, bukan selalu warna HEX mentah.
+
+Untuk kamera, tambahkan `--dart-define=QR_PUBLIC_ORIGIN=<base-web-penerbit-label>` ke `flutter run` atau `flutter build apk` jika base URL label berbeda dari origin API. Sertakan subpath deployment jika label memuatnya, tetapi jangan sertakan `/verifikasi-aset/` atau ID. Tanpa konfigurasi itu, pemindaian mencocokkan origin API; pengguna tetap dapat mengetik UUID v4 secara manual. `https://school.example` pada perintah tes hanya data sintetis.
+
+Verifikasi rilis masih memerlukan uji lima akun pada deployment review, termasuk kamera dengan label terbitan web dan mutasi pengajuan/tiket. Pembuatan perangkat Teknisi tetap diblokir server. Impor pemeliharaan, konfigurasi SLA, dan pengelolaan kompleks tetap di web.
 
 ## Acuan dan cakupan
 
