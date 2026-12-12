@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,10 +19,12 @@ class _BookingApi extends MobileApi {
   final weeks = <Map<String, String>>[];
   bool decided = false;
   ApiFailure? failure;
+  Completer<Object?>? delayedLabs;
 
   @override
   Future<Object?> get(String path, {Map<String, String>? query}) async {
     calls.add(path);
+    if (path == '/api/lab' && delayedLabs != null) return delayedLabs!.future;
     if (path == '/api/jadwal-lab') weeks.add(query!);
     return switch (path) {
       '/api/lab' => {
@@ -89,6 +93,62 @@ const settings = {
 };
 
 void main() {
+  testWidgets(
+    'a slow schedule poll keeps the table and stops follow-up reads when paused',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final api = _BookingApi('Guru');
+      addTearDown(api.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ScheduleScreen(
+            api: api,
+            session: Session(
+              name: 'Uji',
+              role: api.role,
+              token: 'mock',
+              userId: 42,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final table = find.byType(DataTable);
+      final horizontal = find.byType(SingleChildScrollView);
+      await tester.drag(horizontal, const Offset(-250, 0));
+      await tester.pumpAndSettle();
+      final position = tester
+          .widget<SingleChildScrollView>(horizontal)
+          .controller!
+          .offset;
+      expect(position, greaterThan(0));
+      final delayed = api.delayedLabs = Completer<Object?>();
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pump();
+      expect(table, findsOneWidget);
+      expect(
+        tester.widget<SingleChildScrollView>(horizontal).controller!.offset,
+        position,
+      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      delayed.complete({
+        'data': [
+          {'lab_id': 1, 'nama_lab': 'Lab Uji'},
+        ],
+      });
+      await tester.pumpAndSettle();
+      expect(api.calls, [
+        '/api/lab',
+        '/api/settings/public',
+        '/api/jadwal-lab',
+        '/api/lab',
+      ]);
+      await tester.pumpWidget(const SizedBox.shrink());
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    },
+  );
+
   testWidgets(
     'weekly schedule shows one horizontally scrollable weekday table',
     (tester) async {

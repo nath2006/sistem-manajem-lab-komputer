@@ -4,11 +4,15 @@ Untuk clone, setup laptop baru, menjalankan emulator, atau memakai API hosting, 
 
 Klien Flutter Android ada di `mobile/lab_mobile/`. Menu sesuai peran mencakup jadwal mingguan, pengajuan beberapa slot dan status, persetujuan/penolakan, tiket layanan, inventaris, dan verifikasi QR publik. Sesi dan cache baca yang diizinkan hanya di memori; draft pengajuan memakai penyimpanan aman per akun. Muat ulang layar untuk memperbarui data offline; tidak ada pengiriman mutasi otomatis. Gunakan database review dan akun uji untuk verifikasi yang login atau menulis data. Jangan menyimpan kredensial atau secret dalam repository.
 
+Setelah masuk, tab **Beranda** menampilkan dashboard dari `GET /api/dashboard/insights`. Navigasi bawah menyediakan **Jadwal** atau **Inventaris** sesuai peran, **Tiket**, dan **Lainnya** untuk QR dan fitur tambahan sesuai akses. Buka **Profil** di kanan atas untuk melihat panduan sesuai peran atau keluar. Panduan bisa dibuka ulang kapan saja.
+
+Data pada layar yang aktif dicek setiap 30 detik dan saat aplikasi kembali dari background. Refresh hanya membaca data dan tidak mengirim ulang perubahan. Muat ulang manual tetap tersedia di dashboard.
+
 Untuk emulator Android di PC yang menjalankan backend pada port `5500`, jalankan dari `mobile/lab_mobile/`:
 
 ```bash
 flutter run --dart-define=API_ORIGIN=http://10.0.2.2:5500
-flutter test --dart-define=QR_PUBLIC_ORIGIN=https://school.example ../../test/mobile
+flutter test --dart-define=API_ORIGIN=http://10.0.2.2:5500 --dart-define=QR_PUBLIC_ORIGIN=https://school.example ../../test/mobile
 ```
 
 Sesuaikan port dengan backend yang aktif. `10.0.2.2` mengarah ke host dari emulator Android; penggunaan HTTP lokal ini hanya untuk debug. Tanpa pengaturan server yang dapat dijangkau, layar tetap memakai identitas bawaan.

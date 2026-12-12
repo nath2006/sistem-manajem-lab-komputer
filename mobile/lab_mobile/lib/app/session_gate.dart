@@ -3,6 +3,7 @@ import 'package:lab_mobile/core/api.dart';
 import 'package:lab_mobile/features/auth/auth_api.dart';
 import 'package:lab_mobile/features/auth/sign_in_screen.dart';
 import 'package:lab_mobile/features/schedule/booking_drafts.dart';
+import 'package:lab_mobile/features/tickets/tickets_screen.dart';
 
 import 'workspace_screen.dart';
 
@@ -122,6 +123,14 @@ class _SessionGateState extends State<SessionGate> {
           return;
         }
       }
+      if (TicketsScreen.exitStatusOf(_api!).submitting) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tiket masih diproses. Tunggu hingga selesai.'),
+          ),
+        );
+        return;
+      }
       setState(_clearSession);
       final notes = <String>[];
       try {
@@ -146,11 +155,17 @@ class _SessionGateState extends State<SessionGate> {
   Widget build(BuildContext context) {
     final session = _session;
     if (session != null) {
-      return SessionWorkspace(
-        school: widget.name,
-        session: session,
-        api: _api!,
-        onExit: _busy ? null : () => _exit(session),
+      return ExcludeFocus(
+        excluding: _busy,
+        child: AbsorbPointer(
+          absorbing: _busy,
+          child: SessionWorkspace(
+            school: widget.name,
+            session: session,
+            api: _api!,
+            onExit: _busy ? null : () => _exit(session),
+          ),
+        ),
       );
     }
     return SignInScreen(

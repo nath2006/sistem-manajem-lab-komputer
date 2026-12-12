@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lab_mobile/features/auth/auth_api.dart';
@@ -6,6 +9,63 @@ import 'package:lab_mobile/app/app.dart';
 import 'package:lab_mobile/theme/web_theme.dart';
 
 void main() {
+  testWidgets(
+    'workspace cannot be operated while logout checks drafts',
+    (tester) async {
+      const channel = MethodChannel(
+        'plugins.it_nomads.com/flutter_secure_storage',
+      );
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final draft = Completer<String?>();
+      var reads = 0;
+      var exits = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method != 'read') return null;
+        reads++;
+        return draft.future;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(
+        MainApp(
+          loadSettings: () async => {'data': <String, Object?>{}},
+          authenticate: (_, _) async => const Session(
+            name: 'Guru Uji',
+            role: 'Guru',
+            token: 'uji',
+            userId: 8,
+          ),
+          endSession: (_) async {
+            exits++;
+          },
+        ),
+      );
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.first, 'guru-uji');
+      await tester.enterText(fields.last, 'uji');
+      await tester.tap(find.text('Masuk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keluar'));
+      await tester.pumpAndSettle();
+      expect(reads, 1);
+      expect(exits, 0);
+      final navigation = find.byType(NavigationBar);
+      await tester.tap(
+        find.descendant(of: navigation, matching: find.text('Tiket')),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<NavigationBar>(navigation).selectedIndex, 0);
+      draft.complete();
+      await tester.pumpAndSettle();
+      expect(exits, 1);
+      expect(find.text('Masuk ke akun'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    skip: !const bool.hasEnvironment('API_ORIGIN'),
+  );
+
   test('school primary matches the web token fixtures', () {
     const fixtures = {
       '#800000': 0xff6e1212,
@@ -142,6 +202,8 @@ void main() {
     expect(find.text('Akses cepat'), findsOneWidget);
     expect(find.text('Jadwal laboratorium'), findsOneWidget);
     expect(find.text('Inventaris'), findsNothing);
+    await tester.tap(find.byTooltip('Profil'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
     expect(find.text('Guru Uji - Guru'), findsNothing);

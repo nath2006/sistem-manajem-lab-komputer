@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:lab_mobile/core/api.dart';
+import 'package:lab_mobile/core/visible_refresh.dart';
 import 'package:lab_mobile/features/auth/auth_api.dart';
 
 part 'device_editor.dart';
@@ -76,18 +77,23 @@ class _InventoryBody extends StatefulWidget {
   State<_InventoryBody> createState() => _InventoryBodyState();
 }
 
-class _InventoryBodyState extends State<_InventoryBody> {
+class _InventoryBodyState extends State<_InventoryBody>
+    with WidgetsBindingObserver, VisibleRefresh<_InventoryBody> {
   bool _assets = false;
   late Future<_Inventory> _list = _load();
   Widget? _editor;
   String? _notice;
   bool _needsReview = false;
+  int _reads = 0;
 
   bool get _managesDevices =>
       const {'Admin', 'Kepala Lab'}.contains(widget.session.role);
 
   // Handle errors before the next frame; FutureBuilder still receives them.
-  Future<_Inventory> _load() => _fetch()..ignore();
+  Future<_Inventory> _load() {
+    _reads++;
+    return _fetch().whenComplete(() => _reads--)..ignore();
+  }
 
   Future<_Inventory> _fetch() async {
     final assets = _assets;
@@ -143,6 +149,17 @@ class _InventoryBodyState extends State<_InventoryBody> {
     _list = _load();
   });
 
+  @override
+  Future<void> refreshVisibleData() async {
+    if (_editor != null || _reads > 0) return;
+    _refresh();
+    try {
+      await _list;
+    } on Exception {
+      // FutureBuilder displays the read failure.
+    }
+  }
+
   void _edit(_Inventory data, [_Row? row]) {
     setState(
       () => _editor = _DeviceEditor(
@@ -194,9 +211,11 @@ class _InventoryBodyState extends State<_InventoryBody> {
           ),
           Expanded(
             child: FutureBuilder(
+              key: ValueKey(_assets),
               future: _list,
               builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
+                if (snapshot.connectionState != ConnectionState.done &&
+                    !snapshot.hasData) {
                   return const Center(
                     child: CircularProgressIndicator(
                       semanticsLabel: 'Memuat inventaris',
@@ -218,6 +237,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
                 }
                 final data = snapshot.requireData;
                 final writable =
+                    snapshot.connectionState == ConnectionState.done &&
                     !_assets &&
                     !_needsReview &&
                     data.offline == null &&
