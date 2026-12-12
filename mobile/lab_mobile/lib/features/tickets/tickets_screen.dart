@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:lab_mobile/core/api.dart';
+import 'package:lab_mobile/core/visible_refresh.dart';
 import 'package:lab_mobile/features/auth/auth_api.dart';
 
 part 'ticket_contract.dart';
@@ -24,6 +25,19 @@ class TicketsScreen extends StatelessWidget {
       session: session,
     );
   }
+
+  static ({bool submitting, bool editing, bool uncertain}) exitStatusOf(
+    MobileApi api,
+  ) {
+    final local = _localTickets[api];
+    return (
+      submitting: local?.submitting ?? false,
+      editing: local?.editor != null,
+      uncertain:
+          local != null &&
+          (local.createUncertain || local.blockedThrough.isNotEmpty),
+    );
+  }
 }
 
 class _TicketsView extends StatefulWidget {
@@ -42,12 +56,14 @@ final _localTickets = Expando<_TicketLocal>();
 class _TicketLocal {
   final blockedThrough = <int, int>{};
   final draft = <String, Object?>{};
+  bool submitting = false;
   bool createUncertain = false;
   int? id;
   String? editor;
 }
 
-class _TicketsViewState extends State<_TicketsView> {
+class _TicketsViewState extends State<_TicketsView>
+    with WidgetsBindingObserver, VisibleRefresh<_TicketsView> {
   final _form = GlobalKey<FormState>();
   final _scroll = ScrollController();
   late final _local = _localTickets[_api] ??= _TicketLocal();
@@ -104,6 +120,11 @@ class _TicketsViewState extends State<_TicketsView> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  @override
+  Future<void> refreshVisibleData() async {
+    if (_editor == null) await _refresh();
   }
 
   Future<void> _refresh() => _run(() async {
@@ -315,6 +336,7 @@ class _TicketsViewState extends State<_TicketsView> {
 
     _jumpTop();
     await _run(() async {
+      _local.submitting = true;
       _message = null;
       var assigned = false;
       try {
@@ -412,6 +434,8 @@ class _TicketsViewState extends State<_TicketsView> {
           _message =
               '$prefix${assigned ? 'Mulai tidak berhasil. ' : ''}${_failure(error)}';
         }
+      } finally {
+        _local.submitting = false;
       }
     });
   }

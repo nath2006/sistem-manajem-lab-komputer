@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:lab_mobile/core/visible_refresh.dart';
 
 import 'package:lab_mobile/core/api.dart';
 import 'package:lab_mobile/core/api_origin.dart' show apiOrigin;
@@ -59,13 +60,15 @@ class AssetQrScreen extends StatefulWidget {
   State<AssetQrScreen> createState() => _AssetQrScreenState();
 }
 
-class _AssetQrScreenState extends State<AssetQrScreen> {
+class _AssetQrScreenState extends State<AssetQrScreen>
+    with WidgetsBindingObserver, VisibleRefresh<AssetQrScreen> {
   final _base = _configuredBase();
   final _manual = TextEditingController();
   bool _scanning = false;
   bool _loading = false;
   String? _message;
   String? _retryId;
+  String? _displayedId;
   String? _name;
   Map<String, String> _details = {};
 
@@ -93,6 +96,7 @@ class _AssetQrScreenState extends State<AssetQrScreen> {
   }
 
   void _clearResult() {
+    _displayedId = null;
     _name = null;
     _details = {};
     _message = null;
@@ -113,11 +117,21 @@ class _AssetQrScreenState extends State<AssetQrScreen> {
     _lookup(id);
   }
 
-  Future<void> _lookup(String id) async {
-    FocusScope.of(context).unfocus();
-    _manual.clear();
+  @override
+  Future<void> refreshVisibleData() async {
+    final id = _displayedId ?? _retryId;
+    if (id != null && !_scanning && !_loading && _manual.text.isEmpty) {
+      await _lookup(id, automatic: true);
+    }
+  }
+
+  Future<void> _lookup(String id, {bool automatic = false}) async {
+    if (!automatic) {
+      FocusScope.of(context).unfocus();
+      _manual.clear();
+    }
     setState(() {
-      _clearResult();
+      if (!automatic) _clearResult();
       _scanning = false;
       _loading = true;
     });
@@ -128,12 +142,15 @@ class _AssetQrScreenState extends State<AssetQrScreen> {
       final name = data is Map ? data['nama_perangkat'] : null;
       if (data is! Map || name is! String || name.trim().isEmpty) {
         setState(() {
+          _clearResult();
           _message = 'Respons aset tidak dikenali.';
           _retryId = id;
         });
         return;
       }
       setState(() {
+        _clearResult();
+        _displayedId = id;
         _name = name;
         _details = {
           for (final entry in _publicFields.entries)
@@ -146,6 +163,7 @@ class _AssetQrScreenState extends State<AssetQrScreen> {
     } on ApiFailure catch (error) {
       if (!mounted) return;
       setState(() {
+        _clearResult();
         _message = switch (error.status) {
           404 => 'Aset tidak ditemukan.',
           503 => 'Layanan QR belum siap di server. Hubungi pengelola lab.',

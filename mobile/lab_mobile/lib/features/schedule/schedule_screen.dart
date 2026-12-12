@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:lab_mobile/core/api.dart';
+import 'package:lab_mobile/core/visible_refresh.dart';
 import 'package:lab_mobile/features/auth/auth_api.dart';
 import 'package:lab_mobile/features/schedule/booking_drafts.dart';
 import 'package:lab_mobile/features/schedule/schedule_model.dart';
@@ -120,21 +121,28 @@ DateTime _monday(DateTime date) =>
     DateTime.utc(date.year, date.month, date.day - date.weekday + 1);
 
 class ScheduleScreen extends StatefulWidget {
-  const ScheduleScreen({super.key, required this.api, required this.session});
+  const ScheduleScreen({
+    super.key,
+    required this.api,
+    required this.session,
+    this.profile,
+  });
 
   final MobileApi api;
   final Session session;
+  final Widget? profile;
 
   @override
   State<ScheduleScreen> createState() => _ScheduleScreenState();
 }
 
-class _ScheduleScreenState extends State<ScheduleScreen> {
+class _ScheduleScreenState extends State<ScheduleScreen>
+    with WidgetsBindingObserver, VisibleRefresh<ScheduleScreen> {
   final _horizontal = ScrollController();
   DateTime _week = _monday(DateTime.now());
   int? _lab;
   late Future<_Read<Map<int, String>>> _options;
-  Future<_Read<List<ScheduleRow>>>? _timetable;
+  Future<_Read<List<ScheduleRow>>?>? _timetable;
   ScheduleData? _lastSettings;
   DateTime? _settingsAt;
   int _settingsGeneration = 0;
@@ -151,22 +159,35 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     super.dispose();
   }
 
-  Future<_Read<Map<int, String>>> _loadOptions() async {
+  Future<_Read<Map<int, String>>> _loadOptions({bool automatic = false}) async {
+    final previous = automatic ? _options : null;
     final result = await _labs(widget.api, widget.session, managed: true);
     if (!mounted) return result;
+    if (previous != null && !canRefreshVisibleData) return previous;
     final selected = result.data.containsKey(_lab)
         ? _lab
         : result.data.keys.firstOrNull;
+    final previousWeek = selected == _lab ? _timetable : null;
     setState(() {
       _lab = selected;
       _timetable = selected == null
           ? null
-          : (_loadWeek(selected, _week)..ignore());
+          : (_loadWeek(
+              selected,
+              _week,
+              automatic: automatic,
+              previous: previousWeek,
+            )..ignore());
     });
     return result;
   }
 
-  Future<_Read<List<ScheduleRow>>> _loadWeek(int lab, DateTime week) async {
+  Future<_Read<List<ScheduleRow>>?> _loadWeek(
+    int lab,
+    DateTime week, {
+    bool automatic = false,
+    Future<_Read<List<ScheduleRow>>?>? previous,
+  }) async {
     final generation = ++_settingsGeneration;
     final start = scheduleDateLabel(week);
     final end = scheduleDateLabel(week.add(const Duration(days: 4)));
@@ -188,6 +209,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       settings = previous;
       staleSettingsAt = _settingsAt;
     }
+    if (automatic &&
+        (!canRefreshVisibleData || generation != _settingsGeneration)) {
+      return await previous;
+    }
     final result = await _read(
       widget.api,
       '/api/jadwal-lab',
@@ -203,6 +228,24 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     return (data: result.data, offlineAt: result.offlineAt ?? staleSettingsAt);
   }
 
+  @override
+  Future<void> refreshVisibleData() => _refreshOptions(automatic: true);
+
+  Future<void> _refreshOptions({bool automatic = false}) async {
+    if (!_scheduleRoles.contains(widget.session.role)) return;
+    final options = _loadOptions(automatic: automatic);
+    options.ignore();
+    setState(() {
+      _options = options;
+    });
+    try {
+      await options;
+      await _timetable;
+    } on Exception {
+      // The active FutureBuilder reports the failure.
+    }
+  }
+
   void _showWeek(DateTime week, int? lab) {
     setState(() {
       _week = week;
@@ -213,22 +256,23 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Jadwal Laboratorium')),
+    appBar: AppBar(
+      title: const Text('Jadwal Laboratorium'),
+      actions: [?widget.profile],
+    ),
     body: !_scheduleRoles.contains(widget.session.role)
         ? const Center(child: Text('Jadwal tidak tersedia untuk peran ini.'))
         : FutureBuilder(
             future: _options,
             builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
+              if (snapshot.connectionState != ConnectionState.done &&
+                  !snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
                 return Padding(
                   padding: const EdgeInsets.all(16),
-                  child: _retry(
-                    snapshot.error,
-                    () => setState(() => _options = _loadOptions()),
-                  ),
+                  child: _retry(snapshot.error, _refreshOptions),
                 );
               }
               final options = snapshot.requireData;
@@ -276,18 +320,21 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     ),
                     const SizedBox(height: 12),
                     FutureBuilder(
+                      key: ValueKey((_lab, _week)),
                       future: _timetable,
                       builder: (context, schedule) {
-                        if (schedule.connectionState != ConnectionState.done) {
+                        if (schedule.connectionState ==
+                                ConnectionState.waiting &&
+                            !schedule.hasData) {
                           return const LinearProgressIndicator();
                         }
-                        if (schedule.hasError) {
+                        final result = schedule.data;
+                        if (result == null) {
                           return _retry(
                             schedule.error,
                             () => _showWeek(_week, _lab),
                           );
                         }
-                        final result = schedule.requireData;
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [

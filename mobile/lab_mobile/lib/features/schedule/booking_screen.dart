@@ -10,7 +10,8 @@ class BookingScreen extends StatefulWidget {
   State<BookingScreen> createState() => _BookingScreenState();
 }
 
-class _BookingScreenState extends State<BookingScreen> {
+class _BookingScreenState extends State<BookingScreen>
+    with WidgetsBindingObserver, VisibleRefresh<BookingScreen> {
   final _form = GlobalKey<FormState>();
   final _rows = <ScheduleData>[];
   Set<int> get _blocked => _uncertainDecisions[widget.api] ??= <int>{};
@@ -61,6 +62,25 @@ class _BookingScreenState extends State<BookingScreen> {
   Future<_Read<List<ScheduleData>>> _readList() =>
       _read(widget.api, _teacherView ? _statusPath : _pendingPath, _records)
         ..ignore();
+
+  @override
+  Future<void> refreshVisibleData() async {
+    if (!_bookingRoles.contains(widget.session.role) ||
+        _busy ||
+        _savingDraft ||
+        (_teacherView && !_history)) {
+      return;
+    }
+    final list = _readList();
+    setState(() {
+      _list = list;
+    });
+    try {
+      await list;
+    } on Exception {
+      // The list displays the read failure.
+    }
+  }
 
   void _openHistory() => setState(() {
     _history = true;
